@@ -58,6 +58,29 @@ select{max-width:100%;border:1px solid #393e37;border-radius:7px;background:#1b1
 .template-buttons input:focus-visible+span{outline:2px solid var(--mint);outline-offset:2px}
 .template-buttons input:disabled+span{opacity:.52;cursor:wait}
 .template-description{margin:8px 0 0;padding:0 2px;color:var(--muted);min-height:1.5em;font-size:12px}
+.viewer-heading{display:flex;align-items:center;gap:12px}
+.editor-toggle{font-size:12px;padding:5px 9px}
+.editor-toggle[aria-expanded=true]{color:#132219;background:var(--mint);border-color:var(--mint)}
+.ring-editor{min-width:0;margin:0 0 12px;border:1px solid var(--line);border-radius:9px;padding:10px}
+.ring-controls{display:grid;grid-template-columns:1.45fr 1fr .65fr .65fr auto;gap:8px;align-items:end}
+.ring-controls label{display:grid;gap:3px;font-size:12px;color:var(--muted)}
+.ring-controls select,.ring-controls input{width:100%;min-width:0;font-size:12px}
+.ring-controls input{border:1px solid #393e37;border-radius:7px;background:#1b1e19;color:var(--ink);padding:6px}
+.ring-controls button{font-size:12px;padding:6px 8px}
+.ring-colors{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin-top:8px;color:var(--muted);font-size:12px}
+.ring-colors input{width:34px;height:24px;border:1px solid #545951;border-radius:5px;background:#222620;padding:1px 3px;cursor:pointer;display:block}
+.ring-help{margin:7px 0 0;font-size:12px;color:var(--muted)}
+.ring-solo{display:flex;align-items:center;gap:5px;margin-top:7px;color:var(--muted);font-size:12px}
+.ring-solo input{accent-color:var(--mint)}
+.frame.placing{cursor:crosshair;touch-action:none}
+.ring-marker{position:absolute;z-index:1;width:19px;height:19px;border:1.5px solid #e9fff1;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 0 1px #142019,0 0 14px #a9ffe696;pointer-events:none;display:grid;place-items:center}
+.ring-marker::after{content:"";width:5px;height:5px;border-radius:50%;background:#e9fff1;box-shadow:0 0 0 1px #142019}
+@media(max-width:510px){
+  .ring-controls{grid-template-columns:1.1fr 1fr 1fr 1fr}
+  .ring-controls label:first-child{grid-column:span 2}
+  .ring-controls label:nth-child(2){grid-column:span 2}
+  .ring-controls button{grid-column:span 2}
+}
 .board{min-height:420px;display:grid;place-items:center;background:#10110f;border:1px solid #2c302a;border-radius:10px;padding:14px;overflow:hidden}
 .frame{aspect-ratio:9 / 16;width:min(100%, 365px, 37vh);position:relative;background:#1b1c1e;border-radius:4px;overflow:hidden;box-shadow:0 16px 50px #000a}
 .frame.wide{aspect-ratio:16 / 9;width:100%;max-width:900px}
@@ -113,13 +136,31 @@ h1{font-size:52px;margin:5px 0 18px}
     <progress id="progress" max="100" value="0" aria-label="导出进度" hidden></progress>
   </section>
   <section class="viewer" aria-label="动画预览">
-    <div class="viewer-bar"><span>实时预览</span><small id="format">9:16 · 1080 × 1920</small></div>
+    <div class="viewer-bar"><div class="viewer-heading"><span>实时预览</span><button class="editor-toggle" id="edit-rings" type="button" aria-expanded="false" aria-controls="ring-editor">编辑光环</button></div><small id="format">9:16 · 1080 × 1920</small></div>
     <fieldset class="templates" id="templates" aria-label="涟漪模板" aria-describedby="template-description">
       <div class="template-buttons" id="template-buttons"></div>
       <p class="template-description" id="template-description"></p>
     </fieldset>
+    <fieldset class="ring-editor" id="ring-editor" aria-label="单圈编辑" hidden>
+      <div class="ring-controls">
+        <label>选择光环<select id="ring-picker"></select></label>
+        <label>配色<select id="ring-mode"><option value="inherit">跟随全局</option><option value="solid">单一颜色</option><option value="gradient">四色渐变</option></select></label>
+        <label>X（%）<input id="ring-x" type="number" min="-50" max="150" step="0.1"></label>
+        <label>Y（%）<input id="ring-y" type="number" min="-50" max="150" step="0.1"></label>
+        <button id="ring-reset" type="button">恢复此圈</button>
+      </div>
+      <div class="ring-colors">
+        <span id="ring-color-caption" hidden>从亮心到外晕</span>
+        <label hidden><input id="ring-color-0" type="color" aria-label="亮心颜色"></label>
+        <label hidden><input id="ring-color-1" type="color" aria-label="亮带颜色"></label>
+        <label hidden><input id="ring-color-2" type="color" aria-label="次级光晕颜色"></label>
+        <label hidden><input id="ring-color-3" type="color" aria-label="外晕颜色"></label>
+      </div>
+      <label class="ring-solo"><input type="checkbox" id="ring-solo">仅预览选中的光环</label>
+      <p class="ring-help">选中一圈后，点按画面或拖动定位点移动波心，也可输入坐标。</p>
+    </fieldset>
     <div class="board">
-      <div class="frame" id="frame"><canvas id="art" role="img" aria-label="深炭灰背景上缓慢扭动的上下同心光弧"></canvas><div class="problem" id="problem" hidden></div></div>
+      <div class="frame" id="frame"><canvas id="art" role="img" aria-label="深炭灰背景上缓慢扭动的上下同心光弧"></canvas><span class="ring-marker" id="ring-marker" aria-hidden="true" hidden></span><div class="problem" id="problem" hidden></div></div>
     </div>
     <div class="transport">
       <button id="play" type="button" aria-label="暂停" title="暂停">Ⅱ</button>
@@ -168,6 +209,10 @@ precision highp float;
 uniform vec2 uResolution;
 uniform float uPhase;
 uniform int uScene;
+uniform int uSingleRing;
+uniform vec3 uSkipRings;
+uniform vec2 uRingShift;
+uniform bool uSolidRing;
 uniform vec3 uControl;
 uniform vec3 uColor[4];
 
@@ -187,6 +232,7 @@ vec2 curl(vec2 p, float offset) {
 }
 
 vec3 ramp(float energy) {
+  if(uSolidRing) return uColor[0];
   vec3 color = mix(uColor[3]*.72, uColor[2], smoothstep(.04,.43,energy));
   vec3 shoulder = mix(uColor[2], uColor[0], .52);
   color = mix(color,shoulder,smoothstep(.34,.57,energy));
@@ -195,7 +241,9 @@ vec3 ramp(float energy) {
 }
 
 // Each pulse moves outwards and fades before its age wraps back to zero.
-vec3 ripples(vec2 p, float reach, float thickness, float lag, float gain) {
+vec3 ripples(vec2 p, float reach, float thickness, float lag, float gain, int source) {
+  if(uSingleRing>=0 && (uSingleRing<source*5 || uSingleRing>=source*5+5)) return vec3(0.0);
+  float skip = source==0 ? uSkipRings.x : (source==1 ? uSkipRings.y : uSkipRings.z);
   float radius = length(p);
   vec2 heading = p/max(radius,.0001);
   float turn = uPhase*0.31830988618 + lag;
@@ -203,6 +251,11 @@ vec3 ripples(vec2 p, float reach, float thickness, float lag, float gain) {
   float crest = 0.0;
   float halo = 0.0;
   for (int i=0; i<5; i++) {
+    if(uSingleRing>=0) {
+      if(uSingleRing!=source*5+i) continue;
+    } else if(mod(floor(skip/exp2(float(i))),2.0)>.5) {
+      continue;
+    }
     float age = fract(turn + float(i)*.2);
     float life = smoothstep(0.0,.13,age)*(1.0-smoothstep(.57,1.0,age));
     float ridge = reach*(.026 + .974*(age + .17*age*(1.0-age)));
@@ -235,7 +288,7 @@ vec3 edgeWave(vec2 uv, float lower) {
   p.x *= .54;
   float angle = atan(p.x,max(-p.y,.001));
   float mask = (1.0-smoothstep(.22,.34,edge.y))*exp(-angle*angle*.61);
-  return ripples(p,.421,.016,lower*.39,1.04)*mask;
+  return ripples(p,.421,.016,lower*.39,1.04,int(lower))*mask;
 }
 
 vec3 extraScene(vec2 uv, vec2 aspect) {
@@ -246,7 +299,7 @@ vec3 extraScene(vec2 uv, vec2 aspect) {
     vec2 orbit = vec2(.19*cos(uPhase),.14*sin(uPhase));
     vec2 q = rotatePlane(p-orbit,-.35);
     q.y *= 1.37;
-    return ripples(q+curl(q,2.2)*uControl.x,.77,.024,.33,1.05);
+    return ripples(q+curl(q,2.2)*uControl.x,.77,.024,.33,1.05,0);
   }
   if(uScene==6) {
     // Grazing across a horizontal surface, with the far side near the horizon.
@@ -254,7 +307,7 @@ vec3 extraScene(vec2 uv, vec2 aspect) {
     q /= max(.35,1.0-1.35*q.y);
     q.y *= 4.2;
     q.x += .035*sin(q.y*2.0+uPhase)*uControl.x;
-    return ripples(q,1.16,.034,.34,1.04);
+    return ripples(q,1.16,.034,.34,1.04,0);
   }
   if(uScene==7) {
     // Look sideways along a near-vertical plane.
@@ -262,13 +315,13 @@ vec3 extraScene(vec2 uv, vec2 aspect) {
     q.y += .26*q.x;
     q /= max(.45,1.0+.94*q.x);
     q.x *= 3.55;
-    return ripples(q+curl(q,2.6)*uControl.x,1.07,.028,.43,1.09);
+    return ripples(q+curl(q,2.6)*uControl.x,1.07,.028,.43,1.09,0);
   }
   if(uScene==8) {
     // A large, soft close-up with the source still in frame.
     vec2 q = (uv-vec2(.31,.53))*aspect;
     q += curl(q,2.7)*uControl.x*1.95;
-    return ripples(q,1.57,.063,.51,1.03);
+    return ripples(q,1.57,.063,.51,1.03,0);
   }
   if(uScene==9) {
     // A curved optical surface bends waves traveling from the far corner.
@@ -277,15 +330,15 @@ vec3 extraScene(vec2 uv, vec2 aspect) {
     q.y += .39*q.x*q.x;
     q.y *= 1.52;
     q += curl(q,.8)*uControl.x*1.18;
-    return ripples(q,frameLength*.84,.037,.67,1.06);
+    return ripples(q,frameLength*.84,.037,.67,1.06,0);
   }
   if(uScene==10) {
     vec2 a=(uv-vec2(.50,.72))*aspect;
     vec2 b=(uv-vec2(.26,.37))*aspect;
     vec2 c=(uv-vec2(.75,.35))*aspect;
-    vec3 top=ripples(a+curl(a,.5)*uControl.x,.51,.018,.0,.88);
-    vec3 left=ripples(b+curl(b,1.8)*uControl.x,.51,.018,.27,.89);
-    vec3 right=ripples(c+curl(c,3.3)*uControl.x,.51,.018,.52,.89);
+    vec3 top=ripples(a+curl(a,.5)*uControl.x,.51,.018,.0,.88,0);
+    vec3 left=ripples(b+curl(b,1.8)*uControl.x,.51,.018,.27,.89,1);
+    vec3 right=ripples(c+curl(c,3.3)*uControl.x,.51,.018,.52,.89,2);
     return max(top,max(left,right))+.16*(top+left+right);
   }
   if(uScene==11) {
@@ -294,8 +347,8 @@ vec3 extraScene(vec2 uv, vec2 aspect) {
     vec2 b=vec2(1.105-uv.x,(uv.y-.35)*aspect.y*.59);
     a += curl(a,.2)*uControl.x;
     b += curl(b,2.3)*uControl.x;
-    vec3 left=ripples(a,.77,.021,.14,.99);
-    vec3 right=ripples(b,.77,.021,.54,.99);
+    vec3 left=ripples(a,.77,.021,.14,.99,0);
+    vec3 right=ripples(b,.77,.021,.54,.99,1);
     return max(left,right)+.38*min(left,right);
   }
   if(uScene==12) {
@@ -308,7 +361,7 @@ vec3 extraScene(vec2 uv, vec2 aspect) {
     q += curl(q,1.4)*uControl.x;
     float darkFold = smoothstep(.005,.095,abs(side));
     float falloff = mix(.70,1.0,smoothstep(-.025,.025,side));
-    return ripples(q,.83,.026,.25,1.04)*darkFold*falloff;
+    return ripples(q,.83,.026,.25,1.04,side<0.0?1:0)*darkFold*falloff;
   }
   if(uScene==13) {
     // A tilted cross section gives the wavefronts softly rounded corners.
@@ -317,14 +370,14 @@ vec3 extraScene(vec2 uv, vec2 aspect) {
     q += curl(q,2.8)*uControl.x;
     float roundedDiamond = pow(dot(pow(abs(q),vec2(1.34)),vec2(1.0)),1.0/1.34);
     q *= roundedDiamond/max(length(q),.0001);
-    return ripples(q,.83,.022,.36,1.04);
+    return ripples(q,.83,.022,.36,1.04,0);
   }
   vec2 q=p-vec2(.04,-.025);
   float distanceFromEye = length(q);
   q=rotatePlane(q,3.8*distanceFromEye+.32*sin(uPhase));
   q.y *= 1.72;
   q += curl(q,3.6)*uControl.x*1.44;
-  return ripples(q,.95,.029,.49,1.08);
+  return ripples(q,.95,.029,.49,1.08,0);
 }
 
 vec3 scene(vec2 uv) {
@@ -336,7 +389,7 @@ vec3 scene(vec2 uv) {
   if(uScene==1) {
     vec2 p=(uv-vec2(.50,.51))*aspect;
     p += curl(p,.4)*uControl.x*.86;
-    vec3 waves = ripples(p,.68,.023,.05,1.08);
+    vec3 waves = ripples(p,.68,.023,.05,1.08,0);
     return waves*(1.0-smoothstep(.38,.70,length(p)));
   }
   if(uScene==2) {
@@ -345,7 +398,7 @@ vec3 scene(vec2 uv) {
     // A perspective-compressed surface widens gently toward the foreground.
     p /= max(.58,1.0-.78*p.y);
     p.y *= 2.45;
-    return ripples(p,.94,.028,.23,1.09);
+    return ripples(p,.94,.028,.23,1.09,0);
   }
   if(uScene==3) {
     vec2 p=(uv-vec2(-.12,.12))*aspect;
@@ -353,15 +406,15 @@ vec3 scene(vec2 uv) {
     p = rotatePlane(p,-.21);
     p.y *= .81;
     float reach = mix(.98,1.49,step(1.01,aspect.x));
-    return ripples(p,reach,.033,.42,1.13);
+    return ripples(p,reach,.033,.42,1.13,0);
   }
   if(uScene>=5) return extraScene(uv,aspect);
   vec2 a=(uv-vec2(.30,.67))*aspect;
   vec2 b=(uv-vec2(.69,.33))*aspect;
   a += curl(a,.1)*uControl.x*.94;
   b += curl(b,3.3)*uControl.x*.94;
-  vec3 first=ripples(a,.57,.019,.12,.94);
-  vec3 second=ripples(b,.57,.019,.46,.94);
+  vec3 first=ripples(a,.57,.019,.12,.94,0);
+  vec3 second=ripples(b,.57,.019,.46,.94,1);
   return max(first,second)+.46*min(first,second);
 }
 
@@ -376,6 +429,10 @@ void main() {
   vec3 base = vec3(.104,.107,.112);
   float vignette = dot(uv-.5, uv-.5);
   base -= vignette*.032;
+  if(uSingleRing>=0) {
+    gl_FragColor = vec4(clamp((1.0-base)*scene(uv-uRingShift),0.0,1.0),0.0);
+    return;
+  }
   vec3 light = scene(uv);
   vec3 color = base + (1.0-base)*light;
   // Blend two offset grain fields with a periodic envelope, avoiding a hard cut.
@@ -416,16 +473,35 @@ function renderer(target) {
   const resolution = uniform('uResolution'), time = uniform('uPhase');
   const control = uniform('uControl'), palette = uniform('uColor[0]');
   const scene = uniform('uScene');
+  const single = uniform('uSingleRing'), skip = uniform('uSkipRings');
+  const shift = uniform('uRingShift'), solid = uniform('uSolidRing');
+  gl.blendFunc(gl.ONE,gl.ONE);
   return {
-    render(fraction, rgb, values, template) {
+    render(fraction, rgb, values, template, edits=[], inspect=false) {
       if (gl.isContextLost()) throw new Error('WebGL 已中断，请刷新页面后重试。');
       gl.viewport(0,0,target.width,target.height);
       gl.uniform2f(resolution,target.width,target.height);
       gl.uniform1f(time,fraction*Math.PI*2);
       gl.uniform3fv(control,values);
       gl.uniform1i(scene,template);
+      const masks=inspect ? [31,31,31] : [0,0,0];
+      for(const {index} of edits) masks[Math.floor(index/5)] |= 1<<(index%5);
+      gl.disable(gl.BLEND);
+      gl.uniform1i(single,-1);
+      gl.uniform1i(solid,0);
+      gl.uniform3fv(skip,masks);
       gl.uniform3fv(palette,rgb);
       gl.drawArrays(gl.TRIANGLES,0,3);
+      if(!edits.length) return;
+      gl.enable(gl.BLEND);
+      for(const edit of edits) {
+        gl.uniform1i(single,edit.index);
+        gl.uniform1i(solid,Number(edit.solid));
+        gl.uniform2fv(shift,edit.offset);
+        gl.uniform3fv(palette,edit.palette || rgb);
+        gl.drawArrays(gl.TRIANGLES,0,3);
+      }
+      gl.disable(gl.BLEND);
     },
     dispose() {
       gl.deleteBuffer(buffer);
@@ -435,8 +511,11 @@ function renderer(target) {
   };
 }
 
-function currentStyle() {
-  return [colors.flat().map(x=>x/255),settings.map(el=>Number(el.value)/100),sceneIndex];
+function currentStyle(previewOnly=false) {
+  const inspect=previewOnly && !$('ring-editor').hidden && $('ring-solo').checked;
+  let edits=ringPasses();
+  if(inspect) edits=[edits.find(edit=>edit.index===selectedRing) || {index:selectedRing,offset:[0,0],solid:false}];
+  return [colors.flat().map(x=>x/255),settings.map(el=>Number(el.value)/100),sceneIndex,edits,inspect];
 }
 function setStatus(message, error=false) {
   $('status').textContent = message;
@@ -539,6 +618,7 @@ $('cover').onchange=async event=>{
     colors=extractPalette(await decodeImage(file));
     $('cover-name').textContent=file.name;
     paintPalette();
+    refreshRingEditor();
     setStatus('已从封面提取渐变色');
   }catch(error){setStatus(error.message,true);}
   finally{
@@ -551,6 +631,7 @@ $('reset').onclick=()=>{
   colors=defaultColors;
   $('cover-name').textContent='上传专辑封面即可重新取色';
   paintPalette();
+  refreshRingEditor();
   setStatus('已恢复默认渐变');
 };
 
@@ -578,6 +659,7 @@ function resize() {
   const scale=Math.min(1,Math.max(.12,canvas.clientWidth*Math.min(devicePixelRatio,1.65)/w));
   canvas.width=Math.round(w*scale);
   canvas.height=Math.round(h*scale);
+  refreshRingEditor();
   dirty=true;
 }
 settings.forEach(input=>{
@@ -611,6 +693,9 @@ function updateTemplate() {
   const {detail}=templates[sceneIndex];
   $('template-description').textContent=detail;
   canvas.setAttribute('aria-label',detail);
+  selectedRing=0;
+  refreshRingPicker();
+  refreshRingEditor();
   dirty=true;
 }
 $('templates').onchange=event=>{
@@ -634,7 +719,7 @@ function loop(now) {
   if(!exporting){
     if(playing && previousTime) phase=(phase+Math.min(now-previousTime,100)/(seconds()*1000))%1;
     if(playing || dirty){
-      preview.render(phase,...currentStyle());
+      preview.render(phase,...currentStyle(true));
       updateClock();
       dirty=false;
     }
@@ -649,6 +734,190 @@ function previewError(error) {
   $('play').disabled=true;
   $('seek').disabled=true;
 }
+
+const ringCount = 5;
+const projectKey = 'aurora-loop-ring-edits-v1';
+const sources = [
+  [['上方',.46,.362],['下方',.56,.653]],
+  [['中央',.50,.49]],
+  [['斜视',.47,.52]],
+  [['左下',-.12,.88]],
+  [['左上',.30,.33],['右下',.69,.67]],
+  [['环绕中心',.50,.50]],
+  [['水面',.50,.50,0,-.20]],
+  [['竖面',.50,.50,.12,.06]],
+  [['左侧',.31,.47]],
+  [['右上',.96,.08]],
+  [['上方',.50,.28],['左下',.26,.63],['右下',.75,.65]],
+  [['左岸',-.105,.35],['右岸',1.105,.65]],
+  [['亮面',.50,.50,.077,-.217],['倒影',.50,.50,-.031,.233]],
+  [['切面',.50,.50,-.045,-.02]],
+  [['旋涡中心',.50,.50,.04,.025]]
+];
+const channelInputs = [0,1,2,3].map(i=>$('ring-color-'+i));
+const clamp = (value,min,max)=>Math.min(max,Math.max(min,value));
+const toHex = rgb => '#'+rgb.map(channel=>channel.toString(16).padStart(2,'0')).join('');
+const toRgb = hex => [1,3,5].map(offset=>parseInt(hex.slice(offset,offset+2),16));
+let selectedRing = 0, pointerId = null;
+
+function readRingEdits() {
+  try {
+    const value=JSON.parse(localStorage.getItem(projectKey));
+    return value && typeof value==='object' && !Array.isArray(value) ? value : {};
+  } catch {
+    return {};
+  }
+}
+const ringEdits = readRingEdits();
+const templateKey = () => templates[sceneIndex].key;
+const editsForScene = () => ringEdits[templateKey()] || {};
+
+function anchor(index) {
+  const [,x,y,dx=0,dy=0]=sources[sceneIndex][Math.floor(index/ringCount)];
+  const [w,h]=dimensions();
+  const short=Math.min(w,h);
+  return [x+dx*short/w,y+dy*short/h];
+}
+
+function ringPasses() {
+  return Object.entries(editsForScene()).map(([key,edit])=>{
+    const index=Number(key);
+    const [x,y]=anchor(index);
+    const [nextX,nextY]=edit.position || [x,y];
+    const solid=edit.mode==='solid';
+    const stops=solid ? Array(4).fill(edit.solid) : edit.mode==='gradient' ? edit.gradient : null;
+    return {
+      index, offset:[nextX-x,y-nextY], solid,
+      palette:stops?.flatMap(hex=>toRgb(hex).map(channel=>channel/255))
+    };
+  });
+}
+
+function storeEdits() {
+  try {
+    localStorage.setItem(projectKey,JSON.stringify(ringEdits));
+  } catch {
+    // The current edits still work when browser storage is unavailable.
+  }
+}
+
+function patchRing(patch,save=true) {
+  const sceneEdits=ringEdits[templateKey()] ??= {};
+  const updated={...sceneEdits[selectedRing],...patch};
+  if(!updated.position && (!updated.mode || updated.mode==='inherit')) delete sceneEdits[selectedRing];
+  else sceneEdits[selectedRing]=updated;
+  if(save) storeEdits();
+  dirty=true;
+}
+
+function refreshRingPicker() {
+  $('ring-picker').replaceChildren(...sources[sceneIndex].flatMap(([name],source)=>
+    Array.from({length:ringCount},(_,ring)=>{
+      const id=source*ringCount+ring;
+      const option=new Option(`${name} · 第 ${ring+1} 圈${editsForScene()[id]?' · 已编辑':''}`,id);
+      option.selected=id===selectedRing;
+      return option;
+    })
+  ));
+}
+
+function refreshRingEditor() {
+  const edit=editsForScene()[selectedRing] || {};
+  const [x,y]=edit.position || anchor(selectedRing);
+  const mode=edit.mode || 'inherit';
+  const hex=colors.map(toHex);
+  $('ring-x').value=(x*100).toFixed(1);
+  $('ring-y').value=(y*100).toFixed(1);
+  $('ring-mode').value=mode;
+  const stops=mode==='solid' ? [edit.solid || hex[0]] : edit.gradient || hex;
+  for(const [i,input] of channelInputs.entries()){
+    input.parentElement.hidden=mode==='inherit' || (mode==='solid' && i>0);
+    input.value=stops[i] || hex[i];
+  }
+  $('ring-color-caption').hidden=mode!=='gradient';
+  $('ring-reset').disabled=!editsForScene()[selectedRing];
+  $('ring-marker').style.left=`${clamp(x,.038,.962)*100}%`;
+  $('ring-marker').style.top=`${clamp(y,.026,.974)*100}%`;
+}
+
+$('edit-rings').onclick=()=>{
+  const opening=$('ring-editor').hidden;
+  $('ring-editor').hidden=!opening;
+  $('ring-marker').hidden=!opening;
+  $('edit-rings').setAttribute('aria-expanded',String(opening));
+  $('edit-rings').textContent=opening?'完成编辑':'编辑光环';
+  $('frame').classList.toggle('placing',opening);
+  dirty=true;
+  refreshRingPicker();
+  refreshRingEditor();
+};
+$('ring-picker').onchange=()=>{
+  selectedRing=Number($('ring-picker').value);
+  dirty=true;
+  refreshRingEditor();
+};
+$('ring-mode').onchange=()=>{
+  const mode=$('ring-mode').value;
+  const edit=editsForScene()[selectedRing] || {};
+  const hex=colors.map(toHex);
+  patchRing({
+    mode,
+    solid:edit.solid || hex[0],
+    gradient:edit.gradient || hex
+  });
+  refreshRingPicker();
+  refreshRingEditor();
+};
+$('ring-solo').onchange=()=>{dirty=true;};
+for (const [i,input] of channelInputs.entries()) {
+  input.oninput=()=>{
+    const edit=editsForScene()[selectedRing];
+    if(edit.mode==='solid') patchRing({solid:input.value});
+    else patchRing({gradient:edit.gradient.map((hex,index)=>index===i?input.value:hex)});
+  };
+}
+for (const input of [$('ring-x'),$('ring-y')]) {
+  input.onchange=()=>{
+    const fields=[$('ring-x'),$('ring-y')];
+    if(fields.every(field=>field.value!=='')) {
+      patchRing({position:fields.map(field=>clamp(Number(field.value),-50,150)/100)});
+      refreshRingPicker();
+    }
+    refreshRingEditor();
+  };
+}
+$('ring-reset').onclick=()=>{
+  delete editsForScene()[selectedRing];
+  storeEdits();
+  dirty=true;
+  refreshRingPicker();
+  refreshRingEditor();
+};
+
+function placeRing(event) {
+  const bounds=$('frame').getBoundingClientRect();
+  const x=clamp((event.clientX-bounds.left)/bounds.width,0,1);
+  const y=clamp((event.clientY-bounds.top)/bounds.height,0,1);
+  patchRing({position:[x,y]},false);
+  refreshRingEditor();
+}
+
+$('frame').addEventListener('pointerdown',event=>{
+  if($('ring-editor').hidden || exporting || pointerId!==null || event.button!==0) return;
+  pointerId=event.pointerId;
+  $('frame').setPointerCapture(pointerId);
+  placeRing(event);
+});
+$('frame').addEventListener('pointermove',event=>{
+  if(event.pointerId===pointerId && !exporting) placeRing(event);
+});
+$('frame').addEventListener('lostpointercapture',event=>{
+  if(event.pointerId!==pointerId) return;
+  pointerId=null;
+  storeEdits();
+  refreshRingPicker();
+});
+
 paintPalette();
 updateTemplate();
 resize();
@@ -774,7 +1043,7 @@ function saveVideo(blob, name) {
 $('export').onclick=async ()=>{
   if(exporting || picking || !preview) return;
   exporting=true;
-  const formControls=[$('upload'),$('reset'),$('size'),$('length'),$('speed'),$('export'),$('play'),$('seek'),$('templates'),...settings];
+  const formControls=[$('upload'),$('reset'),$('size'),$('length'),$('speed'),$('export'),$('play'),$('seek'),$('templates'),$('edit-rings'),$('ring-editor'),...settings];
   formControls.forEach(element=>element.disabled=true);
   const progress=$('progress');
   progress.hidden=false;
