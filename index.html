@@ -1188,6 +1188,20 @@ const atom = (type,...parts) => join(u32(8+parts.reduce((n,p)=>n+p.byteLength,0)
 const full = (type,flags,...parts) => atom(type,bytes(0),u24(flags),...parts);
 const matrix = join(u32(65536),u32(0),u32(0),u32(0),u32(65536),u32(0),u32(0),u32(0),u32(0x40000000));
 
+// Preserve decode order; the optional signed offsets describe display order.
+function compositionOffsets(samples) {
+  const offsets=samples.map((sample,i)=>(sample.index-i)*1000);
+  if(!offsets.some(offset=>offset!==0)) return new Uint8Array();
+  const runs=[];
+  for(const offset of offsets){
+    const last=runs.at(-1);
+    if(last?.offset===offset) last.count++;
+    else runs.push({count:1,offset});
+  }
+  return atom('ctts',bytes(1,0,0,0),u32(runs.length),
+    ...runs.flatMap(({count,offset})=>[u32(count),u32(offset)]));
+}
+
 // A single AVC video track with constant 1/30 s samples and no edit list.
 function makeMp4(samples,w,h,avc) {
   if(!avc) throw new Error('编码器没有提供 MP4 所需的 AVC 配置。');
@@ -1215,7 +1229,7 @@ function makeMp4(samples,w,h,avc) {
   const stco=full('stco',0,u32(1),u32(ftyp.length+mdat.length));
   const sync=samples.flatMap((s,i)=>s.key?[u32(i+1)]:[]);
   const stss=full('stss',0,u32(sync.length),...sync);
-  const stbl=atom('stbl',stsd,stts,stsc,stsz,stco,stss);
+  const stbl=atom('stbl',stsd,stts,compositionOffsets(samples),stsc,stsz,stco,stss);
   const moov=atom('moov',mvhd,atom('trak',tkhd,atom('mdia',mdhd,hdlr,atom('minf',vmhd,dinf,stbl))));
   return new Blob([ftyp,mdat,...samples.map(s=>s.data),moov],{type:'video/mp4'});
 }
@@ -1253,19 +1267,103 @@ function makeWebm(samples,w,h) {
   return new Blob([header,segmentId,segmentSize,info,track,...clusters],{type:'video/webm'});
 }
 
-async function chooseCodec(w,h) {
+async function* codecOptions(w,h) {
   if(!window.VideoEncoder || !window.VideoFrame) {
-    throw new Error('此浏览器暂不支持逐帧导出。请把 HTML 下载到本地后用最新版 Chrome 或 Edge 打开。');
+    throw new Error('此浏览器暂不支持逐帧导出。请用最新版 Chrome 或 Edge 打开网页。');
   }
-  const base={width:w,height:h,bitrate:16000000,framerate:fps,latencyMode:'realtime'};
-  for(const codec of ['avc1.42002a','avc1.420028','vp8']){
-    const config={...base,codec};
-    if(codec!=='vp8') config.avc={format:'avc'};
-    try{
-      const supported=await VideoEncoder.isConfigSupported(config);
-      if(supported.supported) return {config,mp4:codec!=='vp8'};
-    }catch(error){ /* Try the next supported encoder. */ }
+  const base={width:w,height:h,bitrate:16000000,framerate:fps,latencyMode:'quality'};
+  const candidates=[
+    {codec:'avc1.420028',avc:{format:'avc'}},
+    {codec:'avc1.42002a',avc:{format:'avc'}},
+    {codec:'avc1.420028',hardwareAcceleration:'prefer-software',avc:{format:'avc'}},
+    {codec:'vp8'}
+  ];
+  for(const candidate of candidates){
+    const config={...base,...candidate};
+    let supported=false;
+    try {supported=(await VideoEncoder.isConfigSupported(config)).supported;} catch {}
+    if(supported) yield config;
   }
+}
+
+const frameTimestamp = index => Math.round(index*1e6/fps);
+
+async function encodeFrames(config,surface,draw,frames,style,onProgress) {
+  const samples=[];
+  const seen=new Uint8Array(frames);
+  let avc, encodingError;
+  const encoder=new VideoEncoder({
+    output(chunk,metadata) {
+      // Encoders may round microsecond timestamps to their internal timebase.
+      const index=Math.round(chunk.timestamp*fps/1e6);
+      if(!Number.isSafeInteger(index) || index<0 || index>=frames || seen[index]){
+        encodingError ||= new Error('编码器返回了重复或无效的帧时间。');
+        return;
+      }
+      seen[index]=1;
+      const data=new Uint8Array(chunk.byteLength);
+      chunk.copyTo(data);
+      samples.push({data,key:chunk.type==='key',timestamp:frameTimestamp(index),index});
+      const description=metadata?.decoderConfig?.description;
+      if(description && !avc) avc=new Uint8Array(description).slice();
+    },
+    error(error) {encodingError ||=error;}
+  });
+  try {
+    encoder.configure(config);
+    const batchSize=15;
+    for(let i=0;i<frames;i++){
+      if(encodingError) throw encodingError;
+      draw.render(i/frames,...style);
+      const timestamp=frameTimestamp(i);
+      const frame=new VideoFrame(surface,{timestamp,duration:frameTimestamp(i+1)-timestamp});
+      try{encoder.encode(frame,{keyFrame:i%batchSize===0});}finally{frame.close();}
+      const submitted=i+1;
+      if(submitted%batchSize===0 || submitted===frames){
+        await encoder.flush();
+        if(encodingError) throw encodingError;
+        if(samples.length!==submitted){
+          throw new Error(`编码器丢了 ${submitted-samples.length} 帧。`);
+        }
+      }
+      if(submitted%5===0 || submitted===frames){
+        onProgress(Math.floor(submitted/frames*100));
+        // Let the browser paint progress and service asynchronous encoder output.
+        await new Promise(resolve=>setTimeout(resolve,0));
+      }
+    }
+    if(!samples[0]?.key) throw new Error('编码器没有生成首个关键帧。');
+    return {samples,avc};
+  } finally {
+    if(encoder.state!=='closed') encoder.close();
+  }
+}
+
+async function renderVideo(surface,draw,frames,style,progress) {
+  let attempt=0, lastError;
+  for await(const config of codecOptions(surface.width,surface.height)){
+    const mp4=config.codec.startsWith('avc1');
+    const extension=mp4?'mp4':'webm';
+    const format=extension.toUpperCase();
+    const label=attempt++ ? `已切换至 ${format} 编码 · ` : `${format} 逐帧导出 · `;
+    progress.value=0;
+    setStatus(label+'0%');
+    try {
+      const {samples,avc}=await encodeFrames(config,surface,draw,frames,style,percent=>{
+        progress.value=percent;
+        setStatus(label+`${percent}%`);
+      });
+      if(!mp4 && samples.some((sample,i)=>sample.index!==i)){
+        throw new Error('此浏览器的 WebM 编码器产生了无法封装的帧顺序。');
+      }
+      const video=mp4?makeMp4(samples,surface.width,surface.height,avc):
+        makeWebm(samples,surface.width,surface.height);
+      return {video,extension};
+    } catch(error) {
+      lastError=error;
+    }
+  }
+  if(lastError) throw new Error(`浏览器的编码器未能完成视频。${lastError.message}`);
   throw new Error('当前浏览器没有可用的全高清编码器，请用 Chrome 或 Edge 打开。');
 }
 
@@ -1289,58 +1387,22 @@ $('export').onclick=async ()=>{
   progress.hidden=false;
   progress.value=0;
   setStatus('正在初始化全高清编码器…');
-  let output, encoder;
+  let output;
   try{
     const [w,h]=dimensions();
     const frames=loopFrames();
     const length=timeLabel(frames/fps);
     const style=currentStyle();
-    const {config,mp4}=await chooseCodec(w,h);
     const surface=document.createElement('canvas');
     surface.width=w;
     surface.height=h;
     output=renderer(surface);
-    const samples=[];
-    let avc, encodingError;
-    encoder=new VideoEncoder({
-      output(chunk,metadata) {
-        const data=new Uint8Array(chunk.byteLength);
-        chunk.copyTo(data);
-        samples.push({data,key:chunk.type==='key',timestamp:chunk.timestamp});
-        if(metadata?.decoderConfig?.description) {
-          avc=new Uint8Array(metadata.decoderConfig.description).slice();
-        }
-      },
-      error(error) {encodingError=error;}
-    });
-    encoder.configure(config);
-    for(let i=0;i<frames;i++){
-      if(encodingError) throw encodingError;
-      output.render(i/frames,...style);
-      const timestamp=Math.round(i*1e6/fps);
-      const frame=new VideoFrame(surface,{timestamp,duration:Math.round((i+1)*1e6/fps)-timestamp});
-      try{encoder.encode(frame,{keyFrame:i%fps===0});}finally{frame.close();}
-      if((i+1)%4===0){
-        if(encoder.encodeQueueSize>5) await encoder.flush();
-        const percent=Math.floor((i+1)/frames*100);
-        progress.value=percent;
-        setStatus(`正在逐帧导出 · ${percent}%`);
-        await new Promise(resolve=>setTimeout(resolve,0));
-      }
-    }
-    await encoder.flush();
-    if(encodingError) throw encodingError;
-    if(samples.length!==frames || samples.some((sample,i)=>sample.timestamp!==Math.round(i*1e6/fps))){
-      throw new Error('编码器跳过或重排了帧，请重试导出。');
-    }
-    const extension=mp4?'mp4':'webm';
-    const video=mp4?makeMp4(samples,w,h,avc):makeWebm(samples,w,h);
+    const {video,extension}=await renderVideo(surface,output,frames,style,progress);
     saveVideo(video,`Afterglow-${templates[style[2]].key}-${w}x${h}-${length}s.${extension}`);
     setStatus(`已导出 ${extension.toUpperCase()} · ${w} × ${h} · ${length} 秒`);
   }catch(error){
     setStatus(`导出失败。 ${error.message}`,true);
   }finally{
-    if(encoder && encoder.state!=='closed') encoder.close();
     output?.dispose();
     progress.hidden=true;
     exporting=false;
