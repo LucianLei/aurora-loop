@@ -63,6 +63,7 @@ select{max-width:100%;border:1px solid #393e37;border-radius:7px;background:#1b1
 .editor-toggle[aria-expanded=true]{color:#132219;background:var(--mint);border-color:var(--mint)}
 .ring-editor{min-width:0;margin:0 0 12px;border:1px solid var(--line);border-radius:9px;padding:10px}
 .ring-controls{display:grid;grid-template-columns:1.45fr 1fr .65fr .65fr auto;gap:8px;align-items:end}
+.ring-ink-controls{grid-template-columns:1.45fr 1fr auto;border-top:1px solid var(--line);padding-top:8px;margin-top:8px}
 .ring-controls label{display:grid;gap:3px;font-size:12px;color:var(--muted)}
 .ring-controls select,.ring-controls input{width:100%;min-width:0;font-size:12px}
 .ring-controls input{border:1px solid #393e37;border-radius:7px;background:#1b1e19;color:var(--ink);padding:6px}
@@ -80,6 +81,7 @@ select{max-width:100%;border:1px solid #393e37;border-radius:7px;background:#1b1
   .ring-controls label:first-child{grid-column:span 2}
   .ring-controls label:nth-child(2){grid-column:span 2}
   .ring-controls button{grid-column:span 2}
+  .ring-ink-controls{grid-template-columns:repeat(4,minmax(0,1fr))}
 }
 .board{min-height:420px;display:grid;place-items:center;background:#10110f;border:1px solid #2c302a;border-radius:10px;padding:14px;overflow:hidden}
 .frame{aspect-ratio:9 / 16;width:min(100%, 365px, 37vh);position:relative;background:#1b1c1e;border-radius:4px;overflow:hidden;box-shadow:0 16px 50px #000a}
@@ -128,7 +130,7 @@ h1{font-size:52px;margin:5px 0 18px}
     <div class="control-group settings">
       <div class="slider"><label for="speed">速度</label><input id="speed" type="range" min="50" max="200" value="100" step="5" aria-describedby="speed-detail"><output for="speed" id="speed-value">1×</output></div>
       <p class="speed-detail" id="speed-detail"></p>
-      <div class="line"><label for="size">视频尺寸</label><select id="size"><option value="portrait">竖屏 · 1080 × 1920</option><option value="landscape">横屏 · 1920 × 1080</option></select></div>
+      <div class="line"><label for="size">视频尺寸</label><select id="size"><option value="portrait">竖屏 · 1080 × 1920</option><option value="landscape" selected>横屏 · 1920 × 1080</option></select></div>
       <div class="line"><label for="length">1× 基准时长</label><select id="length"><option value="6">6 秒</option><option value="8" selected>8 秒</option><option value="12">12 秒</option></select></div>
     </div>
     <button class="primary" id="export" type="button" disabled>导出循环视频 <span aria-hidden="true">↓</span></button>
@@ -136,18 +138,24 @@ h1{font-size:52px;margin:5px 0 18px}
     <progress id="progress" max="100" value="0" aria-label="导出进度" hidden></progress>
   </section>
   <section class="viewer" aria-label="动画预览">
-    <div class="viewer-bar"><div class="viewer-heading"><span>实时预览</span><button class="editor-toggle" id="edit-rings" type="button" aria-expanded="false" aria-controls="ring-editor">编辑光环</button></div><small id="format">9:16 · 1080 × 1920</small></div>
+    <div class="viewer-bar"><div class="viewer-heading"><span>实时预览</span><button class="editor-toggle" id="edit-rings" type="button" aria-expanded="false" aria-controls="ring-editor">编辑光环</button></div><small id="format">16:9 · 1920 × 1080</small></div>
     <fieldset class="templates" id="templates" aria-label="涟漪模板" aria-describedby="template-description">
       <div class="template-buttons" id="template-buttons"></div>
       <p class="template-description" id="template-description"></p>
     </fieldset>
     <fieldset class="ring-editor" id="ring-editor" aria-label="单圈编辑" hidden>
       <div class="ring-controls">
-        <label>选择光环<select id="ring-picker"></select></label>
-        <label>配色<select id="ring-mode"><option value="inherit">跟随全局</option><option value="solid">单一颜色</option><option value="gradient">四色渐变</option></select></label>
+        <label>波纹组<select id="wave-source"></select></label>
+        <label>圈数<select id="wave-count"><option value="1">1 圈</option><option value="2">2 圈</option><option value="3">3 圈</option><option value="4">4 圈</option><option value="5" selected>5 圈</option></select></label>
         <label>X（%）<input id="ring-x" type="number" min="-50" max="150" step="0.1"></label>
         <label>Y（%）<input id="ring-y" type="number" min="-50" max="150" step="0.1"></label>
-        <button id="ring-reset" type="button">恢复此圈</button>
+        <button id="wave-reset" type="button">恢复整组</button>
+      </div>
+      <p class="ring-help">点按画面或拖动定位点，移动整组波纹。也可直接输入坐标。</p>
+      <div class="ring-controls ring-ink-controls">
+        <label>单圈配色<select id="ring-picker"></select></label>
+        <label>配色方式<select id="ring-mode"><option value="inherit">跟随全局</option><option value="solid">单一颜色</option><option value="gradient">四色渐变</option></select></label>
+        <button id="ring-reset" type="button">恢复此圈配色</button>
       </div>
       <div class="ring-colors">
         <span id="ring-color-caption" hidden>从亮心到外晕</span>
@@ -157,10 +165,9 @@ h1{font-size:52px;margin:5px 0 18px}
         <label hidden><input id="ring-color-3" type="color" aria-label="外晕颜色"></label>
       </div>
       <label class="ring-solo"><input type="checkbox" id="ring-solo">仅预览选中的光环</label>
-      <p class="ring-help">选中一圈后，点按画面或拖动定位点移动波心，也可输入坐标。</p>
     </fieldset>
     <div class="board">
-      <div class="frame" id="frame"><canvas id="art" role="img" aria-label="深炭灰背景上缓慢扭动的上下同心光弧"></canvas><span class="ring-marker" id="ring-marker" aria-hidden="true" hidden></span><div class="problem" id="problem" hidden></div></div>
+      <div class="frame wide" id="frame"><canvas id="art" role="img" aria-label="深炭灰背景上缓慢扭动的上下同心光弧"></canvas><span class="ring-marker" id="ring-marker" aria-hidden="true" hidden></span><div class="problem" id="problem" hidden></div></div>
     </div>
     <div class="transport">
       <button id="play" type="button" aria-label="暂停" title="暂停">Ⅱ</button>
@@ -190,11 +197,15 @@ const templates = [
   {key:'opposite-shores', name:'双岸对流', detail:'从正面看左右两侧，光弧朝画面中央相遇。'},
   {key:'folded-reflection', name:'折面倒影', detail:'从斜角看两片交折的波面，暗缝隔开亮面与倒影。'},
   {key:'rounded-diamond', name:'菱形切面', detail:'斜转的圆角菱形波纹，从四个方向同时展开。'},
-  {key:'vortex-eye', name:'旋涡俯瞰', detail:'从上方看向旋涡中心，环状波纹边扭转边外扩。'}
+  {key:'vortex-eye', name:'旋涡俯瞰', detail:'从上方看向旋涡中心，环状波纹边扭转边外扩。'},
+  {key:'molten-canopy', name:'熔彩天幕', detail:'青白、蓝紫和珊瑚红在上缘交融，下方留出炭灰空间。', palette:[[190,255,247],[255,83,69],[84,102,240],[138,179,62]]},
+  {key:'diagonal-sheets', name:'斜掠色带', detail:'暖金、草绿与靛紫在上半部斜向铺开，下半部渐暗。', palette:[[255,217,137],[125,190,60],[129,220,255],[104,73,221]]},
+  {key:'soft-crescents', name:'双端柔波', detail:'上下两端是层层发散的柔光弧，中间保留大幅暗色。', palette:[[255,213,128],[120,180,45],[156,242,255],[90,62,228]]}
 ];
 let sceneIndex = 0;
 const settings = ['flow','glow','grain'].map($);
 let colors = defaultColors;
+const activePalette = () => colors===defaultColors ? templates[sceneIndex].palette || defaultColors : colors;
 let playing = !matchMedia('(prefers-reduced-motion: reduce)').matches;
 let phase = 0, previousTime = 0, dirty = true, exporting = false, picking = false;
 const dimensions = () => $('size').value === 'portrait' ? [1080,1920] : [1920,1080];
@@ -210,9 +221,12 @@ uniform vec2 uResolution;
 uniform float uPhase;
 uniform int uScene;
 uniform int uSingleRing;
+uniform int uSingleGroup;
+uniform vec3 uWaveCounts;
 uniform vec3 uSkipRings;
 uniform vec2 uRingShift;
 uniform bool uSolidRing;
+uniform bool uCustomInk;
 uniform vec3 uControl;
 uniform vec3 uColor[4];
 
@@ -240,10 +254,20 @@ vec3 ramp(float energy) {
   return mix(color,uColor[0],smoothstep(.77,.99,energy));
 }
 
+float waveCount(int source) {
+  return source==0 ? uWaveCounts.x : (source==1 ? uWaveCounts.y : uWaveCounts.z);
+}
+
+bool ringVisible(int source, int ring) {
+  if(uSingleGroup>=0 && uSingleGroup!=source) return false;
+  if(uSingleRing>=0) return uSingleRing==source*5+ring;
+  float skip=source==0 ? uSkipRings.x : (source==1 ? uSkipRings.y : uSkipRings.z);
+  return mod(floor(skip/exp2(float(ring))),2.0)<.5;
+}
+
 // Each pulse moves outwards and fades before its age wraps back to zero.
 vec3 ripples(vec2 p, float reach, float thickness, float lag, float gain, int source) {
   if(uSingleRing>=0 && (uSingleRing<source*5 || uSingleRing>=source*5+5)) return vec3(0.0);
-  float skip = source==0 ? uSkipRings.x : (source==1 ? uSkipRings.y : uSkipRings.z);
   float radius = length(p);
   vec2 heading = p/max(radius,.0001);
   float turn = uPhase*0.31830988618 + lag;
@@ -251,12 +275,8 @@ vec3 ripples(vec2 p, float reach, float thickness, float lag, float gain, int so
   float crest = 0.0;
   float halo = 0.0;
   for (int i=0; i<5; i++) {
-    if(uSingleRing>=0) {
-      if(uSingleRing!=source*5+i) continue;
-    } else if(mod(floor(skip/exp2(float(i))),2.0)>.5) {
-      continue;
-    }
-    float age = fract(turn + float(i)*.2);
+    if(!ringVisible(source,i)) continue;
+    float age = fract(turn + float(i)/waveCount(source));
     float life = smoothstep(0.0,.13,age)*(1.0-smoothstep(.57,1.0,age));
     float ridge = reach*(.026 + .974*(age + .17*age*(1.0-age)));
     float delta = radius-ridge;
@@ -380,7 +400,105 @@ vec3 extraScene(vec2 uv, vec2 aspect) {
   return ripples(q,.95,.029,.49,1.08,0);
 }
 
+// Layered, diffused ribbons drawn from the reference compositions.
+vec3 ribbonInk(vec3 color, float intensity) {
+  if(uSolidRing) return uColor[0]*intensity;
+  return (uSingleRing>=0 && uCustomInk ? ramp(.41+.58*clamp(intensity,0.0,1.0)) : color)*intensity;
+}
+
+vec3 moltenCanopy(vec2 uv) {
+  vec2 p=vec2(uv.x,1.0-uv.y);
+  p += curl(p*1.1,.56)*(.22+uControl.x*.64);
+  float t=uPhase;
+  float spine=.087+.039*sin(5.5*p.x+1.0+.28*sin(t))
+                   +.022*sin(11.4*p.x+1.2+.39*cos(t));
+  spine += .115*bell(p.x-.04,.155) + .042*bell(p.x-.88,.18);
+  float split=bell(p.x-.18,.17)*bell(p.y-.165-.022*cos(t),.093);
+  float width=.064+.033*bell(p.x-.10,.23)+.015*sin(8.1*p.x+1.3);
+  float d=abs(p.y-spine)/width - split*.38;
+  float mask=1.0-smoothstep(.20,.31,p.y);
+  float softness=.13 + .14*uControl.y;
+  vec3 light=vec3(0.0);
+  for(int i=0;i<5;i++){
+    if(!ringVisible(0,i)) continue;
+    float f=float(4-i);
+    float edge=2.36-.45*f;
+    float layer=1.0-smoothstep(edge-.48,edge+softness,d);
+    if(f<4.0) layer*=smoothstep(edge-.91,edge-.46,d);
+    float strength=layer*mask;
+    vec3 tint=uColor[0];
+    if(f==0.0) tint=uColor[3]*.53;
+    if(f==1.0) tint=uColor[1]*.94;
+    if(f==2.0) tint=uColor[2]*.89;
+    if(f==3.0) tint=mix(uColor[2],uColor[0],.65);
+    light+=ribbonInk(tint,strength);
+  }
+  float baseGlow=bell(p.y-.975,.13)*(.06+.025*sin(t))*bell(p.x-.66,.83);
+  if(uSingleRing<0 && ringVisible(0,0)) light+=uColor[3]*baseGlow;
+  return light*.93;
+}
+
+vec3 diagonalSheets(vec2 uv) {
+  vec2 p=vec2(uv.x,1.0-uv.y);
+  vec2 q=p-vec2(.55,.215);
+  q+=curl(q,.84)*(.12+uControl.x*.56);
+  q=rotatePlane(q,.48+.025*cos(uPhase));
+  q.y+=.22*q.x*q.x;
+  q*=vec2(.72,2.55);
+  float radius=length(q);
+  float fade=1.0-smoothstep(.39,.55,p.y);
+  vec3 light=vec3(0.0);
+  for(int i=0;i<5;i++){
+    if(!ringVisible(0,i)) continue;
+    float f=float(i);
+    float ridge=.155+.177*f+.022*sin(uPhase+.79*f);
+    float delta=radius-ridge;
+    float width=.029+.009*f+.007*uControl.y;
+    float haze=bell(delta,width*(2.1+uControl.y));
+    float film=bell(delta,width);
+    float inner=bell(delta+width*.84,width*.55);
+    vec3 core=i==3 ? uColor[0] : mix(uColor[1],uColor[2],.18+.16*sin(f*1.6));
+    vec3 filmColor=mix(uColor[3],uColor[2],smoothstep(.18,.77,max(film,inner*.84)));
+    filmColor=mix(filmColor,core,smoothstep(.40,.88,film));
+    vec3 wave=filmColor*max(film*.87,haze*.51);
+    light+=uSingleRing>=0 && uCustomInk ? ribbonInk(core,max(film,haze*.51)) : wave;
+  }
+  return light*fade;
+}
+
+vec3 softCrescents(vec2 uv, float lower) {
+  vec2 p=vec2(uv.x,mix(1.0-uv.y,uv.y,lower));
+  vec2 q=p-vec2(.50+.009*sin(uPhase+lower*2.0),.324);
+  q+=curl(q,.9+lower)*(.085+uControl.x*.28);
+  q.x*=.55;
+  float radius=length(q);
+  float angle=atan(q.x,max(-q.y,.0001));
+  float facing=1.0-smoothstep(.28,.337,p.y);
+  vec3 light=vec3(0.0);
+  for(int i=0;i<5;i++){
+    if(!ringVisible(int(lower),i)) continue;
+    float f=float(i);
+    float ridge=.056+.056*f+.02*(5.0-waveCount(int(lower)))+.009*sin(uPhase+f*.62+lower*2.6);
+    float width=.009+.0025*f+.004*uControl.y;
+    float delta=radius-ridge;
+    float spread=exp(-angle*angle*(2.0-f*.25));
+    float film=bell(delta,width)*spread;
+    float haze=bell(delta,width*(2.05+uControl.y))*spread;
+    float gain=.31+.17*f;
+    vec3 core=mix(uColor[1],uColor[0],smoothstep(2.9,4.0,f)*pow(spread,5.0)*.86);
+    vec3 lightColor=mix(uColor[3],uColor[2],smoothstep(.23,.73,film));
+    lightColor=mix(lightColor,core,smoothstep(.44,.90,film));
+    vec3 wave=lightColor*max(film*.94,haze*.65);
+    light+=(uSingleRing>=0 && uCustomInk ? ribbonInk(core,max(film,haze*.57)) : wave)*gain;
+  }
+  return light*facing;
+}
+
 vec3 scene(vec2 uv) {
+  if(uScene==15) return moltenCanopy(uv);
+  if(uScene==16) return diagonalSheets(uv);
+  if(uScene==17) return softCrescents(uv,0.0)+softCrescents(uv,1.0);
+
   // Aspect-correct coordinates keep circles round in both export orientations.
   vec2 aspect = uResolution/min(uResolution.x,uResolution.y);
   if(uScene==0) {
@@ -429,7 +547,7 @@ void main() {
   vec3 base = vec3(.104,.107,.112);
   float vignette = dot(uv-.5, uv-.5);
   base -= vignette*.032;
-  if(uSingleRing>=0) {
+  if(uSingleRing>=0 || uSingleGroup>=0) {
     gl_FragColor = vec4(clamp((1.0-base)*scene(uv-uRingShift),0.0,1.0),0.0);
     return;
   }
@@ -474,29 +592,45 @@ function renderer(target) {
   const control = uniform('uControl'), palette = uniform('uColor[0]');
   const scene = uniform('uScene');
   const single = uniform('uSingleRing'), skip = uniform('uSkipRings');
-  const shift = uniform('uRingShift'), solid = uniform('uSolidRing');
+  const group = uniform('uSingleGroup'), counts = uniform('uWaveCounts');
+  const shift = uniform('uRingShift'), solid = uniform('uSolidRing'), custom = uniform('uCustomInk');
   gl.blendFunc(gl.ONE,gl.ONE);
   return {
-    render(fraction, rgb, values, template, edits=[], inspect=false) {
+    render(fraction, rgb, values, template, edits=[], inspect=false, layouts=[]) {
       if (gl.isContextLost()) throw new Error('WebGL 已中断，请刷新页面后重试。');
       gl.viewport(0,0,target.width,target.height);
       gl.uniform2f(resolution,target.width,target.height);
       gl.uniform1f(time,fraction*Math.PI*2);
       gl.uniform3fv(control,values);
       gl.uniform1i(scene,template);
-      const masks=inspect ? [31,31,31] : [0,0,0];
+      const countsForDraw=[0,1,2].map(index=>layouts[index]?.count || 5);
+      const masks=countsForDraw.map(count=>32-(1<<count));
       for(const {index} of edits) masks[Math.floor(index/5)] |= 1<<(index%5);
+      const movedGroups=inspect ? [] : layouts.flatMap((layout,index)=>layout.offset ? [{index,offset:layout.offset}] : []);
+      const baseMasks=inspect ? [31,31,31] : masks.slice();
+      for(const {index} of movedGroups) baseMasks[index]=31;
       gl.disable(gl.BLEND);
       gl.uniform1i(single,-1);
+      gl.uniform1i(group,-1);
       gl.uniform1i(solid,0);
-      gl.uniform3fv(skip,masks);
+      gl.uniform1i(custom,0);
+      gl.uniform3fv(counts,countsForDraw);
+      gl.uniform3fv(skip,baseMasks);
       gl.uniform3fv(palette,rgb);
       gl.drawArrays(gl.TRIANGLES,0,3);
-      if(!edits.length) return;
+      if(!movedGroups.length && !edits.length) return;
       gl.enable(gl.BLEND);
+      gl.uniform3fv(skip,masks);
+      for(const moved of movedGroups) {
+        gl.uniform1i(group,moved.index);
+        gl.uniform2fv(shift,moved.offset);
+        gl.drawArrays(gl.TRIANGLES,0,3);
+      }
+      gl.uniform1i(group,-1);
       for(const edit of edits) {
         gl.uniform1i(single,edit.index);
         gl.uniform1i(solid,Number(edit.solid));
+        gl.uniform1i(custom,Number(Boolean(edit.palette)));
         gl.uniform2fv(shift,edit.offset);
         gl.uniform3fv(palette,edit.palette || rgb);
         gl.drawArrays(gl.TRIANGLES,0,3);
@@ -513,16 +647,18 @@ function renderer(target) {
 
 function currentStyle(previewOnly=false) {
   const inspect=previewOnly && !$('ring-editor').hidden && $('ring-solo').checked;
-  let edits=ringPasses();
-  if(inspect) edits=[edits.find(edit=>edit.index===selectedRing) || {index:selectedRing,offset:[0,0],solid:false}];
-  return [colors.flat().map(x=>x/255),settings.map(el=>Number(el.value)/100),sceneIndex,edits,inspect];
+  const layouts=groupLayouts();
+  let edits=ringPasses(layouts);
+  if(inspect) edits=[edits.find(edit=>edit.index===selectedRing) ||
+    {index:selectedRing,offset:layouts[selectedSource].offset || [0,0],solid:false}];
+  return [activePalette().flat().map(x=>x/255),settings.map(el=>Number(el.value)/100),sceneIndex,edits,inspect,layouts];
 }
 function setStatus(message, error=false) {
   $('status').textContent = message;
   $('status').dataset.error = error;
 }
 function paintPalette() {
-  $('palette').replaceChildren(...colors.map(color=>{
+  $('palette').replaceChildren(...activePalette().map(color=>{
     const swatch = document.createElement('span');
     const hex = '#'+color.map(c=>c.toString(16).padStart(2,'0')).join('');
     swatch.className='swatch';
@@ -632,7 +768,7 @@ $('reset').onclick=()=>{
   $('cover-name').textContent='上传专辑封面即可重新取色';
   paintPalette();
   refreshRingEditor();
-  setStatus('已恢复默认渐变');
+  setStatus('已恢复当前模板的默认渐变');
 };
 
 function updatePlay() {
@@ -693,7 +829,10 @@ function updateTemplate() {
   const {detail}=templates[sceneIndex];
   $('template-description').textContent=detail;
   canvas.setAttribute('aria-label',detail);
+  paintPalette();
+  selectedSource=0;
   selectedRing=0;
+  refreshSourcePicker();
   refreshRingPicker();
   refreshRingEditor();
   dirty=true;
@@ -737,6 +876,7 @@ function previewError(error) {
 
 const ringCount = 5;
 const projectKey = 'aurora-loop-ring-edits-v1';
+const groupKey = 'aurora-loop-wave-groups-v1';
 const sources = [
   [['上方',.46,.362],['下方',.56,.653]],
   [['中央',.50,.49]],
@@ -752,80 +892,109 @@ const sources = [
   [['左岸',-.105,.35],['右岸',1.105,.65]],
   [['亮面',.50,.50,.077,-.217],['倒影',.50,.50,-.031,.233]],
   [['切面',.50,.50,-.045,-.02]],
-  [['旋涡中心',.50,.50,.04,.025]]
+  [['旋涡中心',.50,.50,.04,.025]],
+  [['天幕',.50,.11]],
+  [['斜向光带',.55,.215]],
+  [['上方',.50,.324],['下方',.50,.676]]
 ];
 const channelInputs = [0,1,2,3].map(i=>$('ring-color-'+i));
 const clamp = (value,min,max)=>Math.min(max,Math.max(min,value));
 const toHex = rgb => '#'+rgb.map(channel=>channel.toString(16).padStart(2,'0')).join('');
 const toRgb = hex => [1,3,5].map(offset=>parseInt(hex.slice(offset,offset+2),16));
-let selectedRing = 0, pointerId = null;
+let selectedSource=0, selectedRing=0, pointerId=null;
 
-function readRingEdits() {
+function readEdits(key) {
   try {
-    const value=JSON.parse(localStorage.getItem(projectKey));
+    const value=JSON.parse(localStorage.getItem(key));
     return value && typeof value==='object' && !Array.isArray(value) ? value : {};
   } catch {
     return {};
   }
 }
-const ringEdits = readRingEdits();
-const templateKey = () => templates[sceneIndex].key;
-const editsForScene = () => ringEdits[templateKey()] || {};
-
-function anchor(index) {
-  const [,x,y,dx=0,dy=0]=sources[sceneIndex][Math.floor(index/ringCount)];
-  const [w,h]=dimensions();
-  const short=Math.min(w,h);
-  return [x+dx*short/w,y+dy*short/h];
-}
-
-function ringPasses() {
-  return Object.entries(editsForScene()).map(([key,edit])=>{
-    const index=Number(key);
-    const [x,y]=anchor(index);
-    const [nextX,nextY]=edit.position || [x,y];
-    const solid=edit.mode==='solid';
-    const stops=solid ? Array(4).fill(edit.solid) : edit.mode==='gradient' ? edit.gradient : null;
-    return {
-      index, offset:[nextX-x,y-nextY], solid,
-      palette:stops?.flatMap(hex=>toRgb(hex).map(channel=>channel/255))
-    };
-  });
-}
+const ringEdits=readEdits(projectKey);
+const groupEdits=readEdits(groupKey);
+const templateKey=()=>templates[sceneIndex].key;
+const editsForScene=()=>ringEdits[templateKey()] || {};
+const groupsForScene=()=>groupEdits[templateKey()] || {};
+const visibleCount=source=>groupsForScene()[source]?.count || ringCount;
 
 function storeEdits() {
   try {
     localStorage.setItem(projectKey,JSON.stringify(ringEdits));
+    localStorage.setItem(groupKey,JSON.stringify(groupEdits));
   } catch {
     // The current edits still work when browser storage is unavailable.
   }
 }
 
-function patchRing(patch,save=true) {
-  const sceneEdits=ringEdits[templateKey()] ??= {};
-  const updated={...sceneEdits[selectedRing],...patch};
-  if(!updated.position && (!updated.mode || updated.mode==='inherit')) delete sceneEdits[selectedRing];
-  else sceneEdits[selectedRing]=updated;
+// Keep existing color edits. An older group uses its first manually placed ring as its anchor.
+let migrated=false;
+for(const [key,edits] of Object.entries(ringEdits)) {
+  const groups=groupEdits[key] ??= {};
+  for (const [id,edit] of Object.entries(edits)) {
+    if(!edit.position) continue;
+    const group=groups[Math.floor(Number(id)/ringCount)] ??= {};
+    group.position ??= edit.position;
+    delete edit.position;
+    if(!edit.mode || edit.mode==='inherit') delete edits[id];
+    migrated=true;
+  }
+}
+if(migrated) storeEdits();
+
+function anchor(source) {
+  const [,x,y,dx=0,dy=0]=sources[sceneIndex][source];
+  const [w,h]=dimensions();
+  const short=Math.min(w,h);
+  return [x+dx*short/w,y+dy*short/h];
+}
+function groupLayouts() {
+  return sources[sceneIndex].map((_,source)=>{
+    const [x,y]=anchor(source);
+    const placement=groupsForScene()[source]?.position;
+    return {count:visibleCount(source),offset:placement?[placement[0]-x,y-placement[1]]:null};
+  });
+}
+function ringPasses(layouts) {
+  return Object.entries(editsForScene()).flatMap(([key,edit])=>{
+    const index=Number(key);
+    const source=Math.floor(index/ringCount);
+    if(index%ringCount>=layouts[source].count || edit.mode==='inherit') return [];
+    const solid=edit.mode==='solid';
+    const stops=solid ? Array(4).fill(edit.solid) : edit.gradient;
+    return [{index,offset:layouts[source].offset || [0,0],solid,
+      palette:stops.flatMap(hex=>toRgb(hex).map(channel=>channel/255))}];
+  });
+}
+function patchGroup(patch,save=true) {
+  const sceneGroups=groupEdits[templateKey()] ??= {};
+  sceneGroups[selectedSource]={...sceneGroups[selectedSource],...patch};
   if(save) storeEdits();
   dirty=true;
 }
-
-function refreshRingPicker() {
-  $('ring-picker').replaceChildren(...sources[sceneIndex].flatMap(([name],source)=>
-    Array.from({length:ringCount},(_,ring)=>{
-      const id=source*ringCount+ring;
-      const option=new Option(`${name} · 第 ${ring+1} 圈${editsForScene()[id]?' · 已编辑':''}`,id);
-      option.selected=id===selectedRing;
-      return option;
-    })
-  ));
+function patchRing(patch) {
+  const sceneEdits=ringEdits[templateKey()] ??= {};
+  const updated={...sceneEdits[selectedRing],...patch};
+  if(updated.mode==='inherit') delete sceneEdits[selectedRing];
+  else sceneEdits[selectedRing]=updated;
+  storeEdits();
+  dirty=true;
 }
-
+function refreshSourcePicker() {
+  $('wave-source').replaceChildren(...sources[sceneIndex].map(([name],index)=>new Option(name,index,false,index===selectedSource)));
+}
+function refreshRingPicker() {
+  $('ring-picker').replaceChildren(...Array.from({length:visibleCount(selectedSource)},(_,ring)=>{
+    const id=selectedSource*ringCount+ring;
+    return new Option(`第 ${ring+1} 圈${editsForScene()[id]?' · 已编辑':''}`,id,false,id===selectedRing);
+  }));
+}
 function refreshRingEditor() {
   const edit=editsForScene()[selectedRing] || {};
-  const [x,y]=edit.position || anchor(selectedRing);
+  const [x,y]=groupsForScene()[selectedSource]?.position || anchor(selectedSource);
   const mode=edit.mode || 'inherit';
-  const hex=colors.map(toHex);
+  const hex=activePalette().map(toHex);
+  $('wave-count').value=visibleCount(selectedSource);
   $('ring-x').value=(x*100).toFixed(1);
   $('ring-y').value=(y*100).toFixed(1);
   $('ring-mode').value=mode;
@@ -836,10 +1005,10 @@ function refreshRingEditor() {
   }
   $('ring-color-caption').hidden=mode!=='gradient';
   $('ring-reset').disabled=!editsForScene()[selectedRing];
+  $('wave-reset').disabled=!groupsForScene()[selectedSource];
   $('ring-marker').style.left=`${clamp(x,.038,.962)*100}%`;
   $('ring-marker').style.top=`${clamp(y,.026,.974)*100}%`;
 }
-
 $('edit-rings').onclick=()=>{
   const opening=$('ring-editor').hidden;
   $('ring-editor').hidden=!opening;
@@ -847,6 +1016,28 @@ $('edit-rings').onclick=()=>{
   $('edit-rings').setAttribute('aria-expanded',String(opening));
   $('edit-rings').textContent=opening?'完成编辑':'编辑光环';
   $('frame').classList.toggle('placing',opening);
+  dirty=true;
+  refreshSourcePicker();
+  refreshRingPicker();
+  refreshRingEditor();
+};
+$('wave-source').onchange=()=>{
+  selectedSource=Number($('wave-source').value);
+  selectedRing=selectedSource*ringCount;
+  dirty=true;
+  refreshRingPicker();
+  refreshRingEditor();
+};
+$('wave-count').onchange=()=>{
+  const count=Number($('wave-count').value);
+  patchGroup({count});
+  if(selectedRing%ringCount>=count) selectedRing=selectedSource*ringCount;
+  refreshRingPicker();
+  refreshRingEditor();
+};
+$('wave-reset').onclick=()=>{
+  delete groupsForScene()[selectedSource];
+  storeEdits();
   dirty=true;
   refreshRingPicker();
   refreshRingEditor();
@@ -859,64 +1050,56 @@ $('ring-picker').onchange=()=>{
 $('ring-mode').onchange=()=>{
   const mode=$('ring-mode').value;
   const edit=editsForScene()[selectedRing] || {};
-  const hex=colors.map(toHex);
-  patchRing({
-    mode,
-    solid:edit.solid || hex[0],
-    gradient:edit.gradient || hex
-  });
+  const hex=activePalette().map(toHex);
+  patchRing({mode,solid:edit.solid || hex[0],gradient:edit.gradient || hex});
   refreshRingPicker();
   refreshRingEditor();
 };
 $('ring-solo').onchange=()=>{dirty=true;};
-for (const [i,input] of channelInputs.entries()) {
+for(const [i,input] of channelInputs.entries()) {
   input.oninput=()=>{
     const edit=editsForScene()[selectedRing];
     if(edit.mode==='solid') patchRing({solid:input.value});
     else patchRing({gradient:edit.gradient.map((hex,index)=>index===i?input.value:hex)});
   };
 }
-for (const input of [$('ring-x'),$('ring-y')]) {
+for(const input of [$('ring-x'),$('ring-y')]) {
   input.onchange=()=>{
     const fields=[$('ring-x'),$('ring-y')];
     if(fields.every(field=>field.value!=='')) {
-      patchRing({position:fields.map(field=>clamp(Number(field.value),-50,150)/100)});
-      refreshRingPicker();
+      patchGroup({position:fields.map(field=>clamp(Number(field.value),-50,150)/100)});
     }
     refreshRingEditor();
   };
 }
 $('ring-reset').onclick=()=>{
-  delete editsForScene()[selectedRing];
-  storeEdits();
-  dirty=true;
+  patchRing({mode:'inherit'});
   refreshRingPicker();
   refreshRingEditor();
 };
 
-function placeRing(event) {
+function placeGroup(event) {
   const bounds=$('frame').getBoundingClientRect();
   const x=clamp((event.clientX-bounds.left)/bounds.width,0,1);
   const y=clamp((event.clientY-bounds.top)/bounds.height,0,1);
-  patchRing({position:[x,y]},false);
+  patchGroup({position:[x,y]},false);
   refreshRingEditor();
 }
-
 $('frame').addEventListener('pointerdown',event=>{
   if($('ring-editor').hidden || exporting || pointerId!==null || event.button!==0) return;
   pointerId=event.pointerId;
   $('frame').setPointerCapture(pointerId);
-  placeRing(event);
+  placeGroup(event);
 });
 $('frame').addEventListener('pointermove',event=>{
-  if(event.pointerId===pointerId && !exporting) placeRing(event);
+  if(event.pointerId===pointerId && !exporting) placeGroup(event);
 });
 $('frame').addEventListener('lostpointercapture',event=>{
   if(event.pointerId!==pointerId) return;
   pointerId=null;
   storeEdits();
-  refreshRingPicker();
 });
+
 
 paintPalette();
 updateTemplate();
