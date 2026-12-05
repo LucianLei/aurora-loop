@@ -1,0 +1,845 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>流光 · Aurora Loop</title>
+<style>
+:root{color-scheme:dark;--ink:#eff0eb;--muted:#a2a59f;--line:#30332e;--mint:#d3ffe7;--panel:#171916}
+*{box-sizing:border-box}
+body{margin:0;background:#121411;color:var(--ink);font:14px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+button,select,input{font:inherit}
+button,select{color:inherit}
+button{cursor:pointer}
+button:disabled,select:disabled{cursor:wait;opacity:.5}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--mint);outline-offset:4px}
+.shell{width:min(100% - 64px,1250px);margin:auto}
+header{height:82px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line)}
+.wordmark{display:flex;align-items:center;gap:12px;font-size:13px;font-weight:650;letter-spacing:.2em}
+.mark{width:28px;height:28px;border:1px solid #8dc5a6;border-radius:50%;display:grid;place-items:center;transform:rotate(-32deg)}
+.mark::before{content:"";width:16px;height:8px;border:1px solid #c8f9e0;border-radius:50%;box-shadow:0 0 8px #89e7af62}
+button{border-radius:9px;border:1px solid #41453e;background:#1d211c;padding:9px 13px;white-space:nowrap}
+button:hover:enabled{background:#2b3028}
+.upload{display:flex;align-items:center;gap:8px}
+.upload svg{width:17px;height:17px}
+main{display:grid;grid-template-columns:minmax(230px,300px) minmax(0,1fr);gap:clamp(24px,5.4vw,78px);padding:40px 0 42px;align-items:start}
+.controls{min-width:0;padding-top:10px}
+h1{font-weight:720;font-size:clamp(52px,6.2vw,92px);letter-spacing:-.09em;line-height:.98;margin:0 0 24px}
+.control-group{padding:20px 0;border-top:1px solid var(--line);margin:0}
+.line{display:flex;align-items:center;justify-content:space-between;gap:12px}
+label,.label{font-weight:560}
+.quiet{padding:2px 0;border:0;background:transparent;color:var(--muted);font-size:12px}
+.quiet:hover:enabled{background:none;color:var(--ink)}
+.palette{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:12px}
+.swatch{display:block;height:34px;border:1px solid #ffffff25;border-radius:7px}
+.cover-name{color:var(--muted);font-size:12px;margin:9px 0 0;overflow-wrap:anywhere}
+.sliders{display:grid;gap:11px}
+.slider{display:grid;grid-template-columns:4em minmax(40px,1fr) 2.4em;align-items:center;gap:10px}
+.slider output{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums;font-size:12px}
+input[type=range]{width:100%;accent-color:#c8f0d6;margin:3px 0}
+.settings{display:grid;gap:10px}
+.speed-detail{margin:0;color:var(--muted);font-size:12px}
+select{max-width:100%;border:1px solid #393e37;border-radius:7px;background:#1b1e19;padding:6px 8px}
+.primary{width:100%;display:flex;justify-content:space-between;align-items:center;background:var(--mint);border-color:var(--mint);color:#132219;font-weight:750;padding:11px 14px}
+.primary:hover:enabled{background:#b7f1d1}
+.status{min-height:1.5em;color:var(--muted);margin:8px 0 0;font-size:12px}
+.status[data-error=true]{color:#ffb8ac}
+.viewer{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:15px;min-width:0}
+.viewer-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;padding:0 2px;color:#d8dfd4}
+.viewer-bar small{font-variant-numeric:tabular-nums;color:var(--muted)}
+.templates{border:0;padding:0;margin:0 0 12px;min-width:0}
+.template-buttons{display:grid;grid-template-columns:repeat(auto-fit,minmax(94px,1fr));gap:6px}
+.template-buttons label{position:relative;cursor:pointer}
+.template-buttons input{position:absolute;width:1px;height:1px;opacity:0}
+.template-buttons span{display:block;text-align:center;padding:5px 10px;border:1px solid #393e37;border-radius:7px;color:#bdc5bb;background:#1c201b;font-size:12px;white-space:nowrap}
+.template-buttons label:hover span{background:#2b3028}
+.template-buttons input:checked+span{background:#d3ffe7;color:#132219;border-color:#d3ffe7}
+.template-buttons input:focus-visible+span{outline:2px solid var(--mint);outline-offset:2px}
+.template-buttons input:disabled+span{opacity:.52;cursor:wait}
+.template-description{margin:8px 0 0;padding:0 2px;color:var(--muted);min-height:1.5em;font-size:12px}
+.board{min-height:420px;display:grid;place-items:center;background:#10110f;border:1px solid #2c302a;border-radius:10px;padding:14px;overflow:hidden}
+.frame{aspect-ratio:9 / 16;width:min(100%, 365px, 37vh);position:relative;background:#1b1c1e;border-radius:4px;overflow:hidden;box-shadow:0 16px 50px #000a}
+.frame.wide{aspect-ratio:16 / 9;width:100%;max-width:900px}
+canvas{width:100%;height:100%;display:block}
+.problem{position:absolute;inset:0;display:grid;place-content:center;padding:18px;text-align:center}
+[hidden]{display:none!important}
+.transport{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:12px;margin-top:12px}
+.transport button{width:36px;height:34px;padding:0}
+.transport time{color:var(--muted);font:11px ui-monospace,monospace}
+progress{width:100%;height:5px;accent-color:var(--mint)}
+@media(max-width:750px){
+.shell{width:min(100% - 32px,560px)}
+header{height:64px}
+main{display:flex;flex-direction:column;gap:20px;padding:18px 0 28px}
+.viewer{order:-1;width:100%;padding:10px}
+.controls{width:100%;padding-top:0}
+h1{font-size:52px;margin:5px 0 18px}
+.board{min-height:0;padding:10px}
+.frame{width:min(100%, 300px, 43vh)}
+}
+</style>
+</head>
+<body>
+<div class="shell">
+<header>
+  <div class="wordmark"><span class="mark" aria-hidden="true"></span>AURORA LOOP</div>
+  <button class="upload" id="upload" type="button">
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m-4 4 4-4 4 4M5 15v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4"/></svg>上传封面
+  </button>
+  <input id="cover" type="file" accept="image/*" hidden>
+</header>
+<main>
+  <section class="controls" aria-label="动画设置">
+    <h1>流光</h1>
+    <div class="control-group">
+      <div class="line"><span class="label">渐变色</span><button class="quiet" id="reset" type="button">恢复默认</button></div>
+      <div class="palette" id="palette" aria-label="当前四色渐变"></div>
+      <p class="cover-name" id="cover-name">上传专辑封面即可重新取色</p>
+    </div>
+    <div class="control-group sliders">
+      <div class="slider"><label for="flow">扭动</label><input id="flow" type="range" min="0" max="100" value="58"><output for="flow">58</output></div>
+      <div class="slider"><label for="glow">辉光</label><input id="glow" type="range" min="0" max="100" value="63"><output for="glow">63</output></div>
+      <div class="slider"><label for="grain">颗粒</label><input id="grain" type="range" min="0" max="100" value="27"><output for="grain">27</output></div>
+    </div>
+    <div class="control-group settings">
+      <div class="slider"><label for="speed">速度</label><input id="speed" type="range" min="50" max="200" value="100" step="5" aria-describedby="speed-detail"><output for="speed" id="speed-value">1×</output></div>
+      <p class="speed-detail" id="speed-detail"></p>
+      <div class="line"><label for="size">视频尺寸</label><select id="size"><option value="portrait">竖屏 · 1080 × 1920</option><option value="landscape">横屏 · 1920 × 1080</option></select></div>
+      <div class="line"><label for="length">1× 基准时长</label><select id="length"><option value="6">6 秒</option><option value="8" selected>8 秒</option><option value="12">12 秒</option></select></div>
+    </div>
+    <button class="primary" id="export" type="button" disabled>导出循环视频 <span aria-hidden="true">↓</span></button>
+    <p class="status" id="status" role="status" aria-live="polite">30 帧/秒 · 逐帧导出</p>
+    <progress id="progress" max="100" value="0" aria-label="导出进度" hidden></progress>
+  </section>
+  <section class="viewer" aria-label="动画预览">
+    <div class="viewer-bar"><span>实时预览</span><small id="format">9:16 · 1080 × 1920</small></div>
+    <fieldset class="templates" id="templates" aria-label="涟漪模板" aria-describedby="template-description">
+      <div class="template-buttons" id="template-buttons"></div>
+      <p class="template-description" id="template-description"></p>
+    </fieldset>
+    <div class="board">
+      <div class="frame" id="frame"><canvas id="art" role="img" aria-label="深炭灰背景上缓慢扭动的上下同心光弧"></canvas><div class="problem" id="problem" hidden></div></div>
+    </div>
+    <div class="transport">
+      <button id="play" type="button" aria-label="暂停" title="暂停">Ⅱ</button>
+      <input id="seek" type="range" min="0" max="999" value="0" aria-label="预览位置">
+      <time id="clock">0.0 / 8 s</time>
+    </div>
+  </section>
+</main>
+</div>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const canvas = $('art');
+const defaultColors = [[225,255,238],[121,188,58],[56,112,251],[105,72,221]];
+const templates = [
+  {key:'edge-bloom', name:'上下绽放', detail:'波纹由内往上下边缘绽开，中间留出暗色空间。'},
+  {key:'overhead', name:'俯视圆波', detail:'正上方俯视，圆形涟漪从画面中心向四周扩散。'},
+  {key:'oblique', name:'低角度斜视', detail:'从低角度斜看，波纹压成有前后远近的椭圆。'},
+  {key:'corner-closeup', name:'贴边特写', detail:'波源藏在左下画外，宽大的弧光扫过镜头。'},
+  {key:'twin-ripples', name:'双源交汇', detail:'两处波源错拍扩散，涟漪在画面中相遇。'},
+  {key:'orbit-overhead', name:'绕点俯拍', detail:'俯看轻缓移动的波心，椭圆涟漪随视角偏移。'},
+  {key:'surface-horizon', name:'水面掠视', detail:'贴近水平面看，光弧在远处收拢、近处展开。'},
+  {key:'vertical-profile', name:'竖面侧视', detail:'从侧面看向竖立的波面，窄环沿纵向展开。'},
+  {key:'macro-pool', name:'波心微距', detail:'放大偏左波心，粗软的光带向镜头边缘铺满。'},
+  {key:'corner-refraction', name:'斜角折射', detail:'从右上沿对角线看过去，弧光穿过弯曲的波面。'},
+  {key:'triple-pulses', name:'三点共振', detail:'俯看三角分布的波心，三组涟漪轮流交叠。'},
+  {key:'opposite-shores', name:'双岸对流', detail:'从正面看左右两侧，光弧朝画面中央相遇。'},
+  {key:'folded-reflection', name:'折面倒影', detail:'从斜角看两片交折的波面，暗缝隔开亮面与倒影。'},
+  {key:'rounded-diamond', name:'菱形切面', detail:'斜转的圆角菱形波纹，从四个方向同时展开。'},
+  {key:'vortex-eye', name:'旋涡俯瞰', detail:'从上方看向旋涡中心，环状波纹边扭转边外扩。'}
+];
+let sceneIndex = 0;
+const settings = ['flow','glow','grain'].map($);
+let colors = defaultColors;
+let playing = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+let phase = 0, previousTime = 0, dirty = true, exporting = false, picking = false;
+const dimensions = () => $('size').value === 'portrait' ? [1080,1920] : [1920,1080];
+const fps = 30;
+const speed = () => Number($('speed').value)/100;
+const loopFrames = () => Math.round(Number($('length').value)*fps/speed());
+const seconds = () => loopFrames()/fps;
+const timeLabel = value => Number(value.toFixed(2)).toString();
+
+const fragment = `
+precision highp float;
+uniform vec2 uResolution;
+uniform float uPhase;
+uniform int uScene;
+uniform vec3 uControl;
+uniform vec3 uColor[4];
+
+float bell(float x, float width) {
+  float a = x / width;
+  return exp(-a*a);
+}
+
+// Integer temporal harmonics make both displacement and its velocity periodic.
+vec2 curl(vec2 p, float offset) {
+  float t = uPhase + offset;
+  vec2 slow = vec2(sin(p.y*4.2 + p.x*2.2 + t),
+                   cos(p.x*5.1 - p.y*1.8 - t));
+  vec2 detail = vec2(cos(p.y*9.2 - p.x*5.5 - 2.0*t),
+                     sin(p.x*9.0 + p.y*8.4 + 2.0*t));
+  return slow*.036 + detail*.011;
+}
+
+vec3 ramp(float energy) {
+  vec3 color = mix(uColor[3]*.72, uColor[2], smoothstep(.04,.43,energy));
+  vec3 shoulder = mix(uColor[2], uColor[0], .52);
+  color = mix(color,shoulder,smoothstep(.34,.57,energy));
+  color = mix(color,uColor[1],smoothstep(.53,.75,energy));
+  return mix(color,uColor[0],smoothstep(.77,.99,energy));
+}
+
+// Each pulse moves outwards and fades before its age wraps back to zero.
+vec3 ripples(vec2 p, float reach, float thickness, float lag, float gain) {
+  float radius = length(p);
+  vec2 heading = p/max(radius,.0001);
+  float turn = uPhase*0.31830988618 + lag;
+  float highlight = .91 + .09*dot(heading, vec2(.54,.84));
+  float crest = 0.0;
+  float halo = 0.0;
+  for (int i=0; i<5; i++) {
+    float age = fract(turn + float(i)*.2);
+    float life = smoothstep(0.0,.13,age)*(1.0-smoothstep(.57,1.0,age));
+    float ridge = reach*(.026 + .974*(age + .17*age*(1.0-age)));
+    float delta = radius-ridge;
+    float width = thickness*(.62 + .62*age + .36*uControl.y);
+    // The soft wake behind the crest is wider than its leading edge.
+    float crestWidth = width*(1.0-.42*smoothstep(-width,width,delta));
+    float power = life*gain*highlight;
+    crest = max(crest,power*bell(delta,crestWidth));
+    halo += power*bell(delta+width*.4,width*(2.0 + 1.55*uControl.y));
+  }
+  float energy = clamp(crest,0.0,1.0);
+  vec3 band = ramp(energy)*smoothstep(.002,.88,energy)*.86;
+  vec3 haze = mix(uColor[3],uColor[2],.38)*halo*(.075 + .18*uControl.y);
+  return band+haze;
+}
+
+vec2 rotatePlane(vec2 p, float a) {
+  float c=cos(a), s=sin(a);
+  return vec2(c*p.x-s*p.y,s*p.x+c*p.y);
+}
+
+vec3 edgeWave(vec2 uv, float lower) {
+  vec2 edge = vec2(uv.x,mix(1.0-uv.y,uv.y,lower));
+  float seed = mix(.27,2.3,lower);
+  float centerX = mix(.46,.56,lower);
+  vec2 p = edge-vec2(centerX,mix(.362,.347,lower));
+  p += curl(p,seed)*uControl.x*1.2;
+  p.y += mix(-.058,.085,lower)*p.x;
+  p.x *= .54;
+  float angle = atan(p.x,max(-p.y,.001));
+  float mask = (1.0-smoothstep(.22,.34,edge.y))*exp(-angle*angle*.61);
+  return ripples(p,.421,.016,lower*.39,1.04)*mask;
+}
+
+vec3 extraScene(vec2 uv, vec2 aspect) {
+  vec2 p = (uv-.5)*aspect;
+  float frameLength = max(aspect.x,aspect.y);
+  if(uScene==5) {
+    // A shallow overhead camera follows the point where the drop lands.
+    vec2 orbit = vec2(.19*cos(uPhase),.14*sin(uPhase));
+    vec2 q = rotatePlane(p-orbit,-.35);
+    q.y *= 1.37;
+    return ripples(q+curl(q,2.2)*uControl.x,.77,.024,.33,1.05);
+  }
+  if(uScene==6) {
+    // Grazing across a horizontal surface, with the far side near the horizon.
+    vec2 q = p-vec2(.0,.20);
+    q /= max(.35,1.0-1.35*q.y);
+    q.y *= 4.2;
+    q.x += .035*sin(q.y*2.0+uPhase)*uControl.x;
+    return ripples(q,1.16,.034,.34,1.04);
+  }
+  if(uScene==7) {
+    // Look sideways along a near-vertical plane.
+    vec2 q = rotatePlane(p-vec2(.12,-.06),-.28);
+    q.y += .26*q.x;
+    q /= max(.45,1.0+.94*q.x);
+    q.x *= 3.55;
+    return ripples(q+curl(q,2.6)*uControl.x,1.07,.028,.43,1.09);
+  }
+  if(uScene==8) {
+    // A large, soft close-up with the source still in frame.
+    vec2 q = (uv-vec2(.31,.53))*aspect;
+    q += curl(q,2.7)*uControl.x*1.95;
+    return ripples(q,1.57,.063,.51,1.03);
+  }
+  if(uScene==9) {
+    // A curved optical surface bends waves traveling from the far corner.
+    vec2 q = (uv-vec2(.96,.92))*aspect;
+    q = rotatePlane(q,.83);
+    q.y += .39*q.x*q.x;
+    q.y *= 1.52;
+    q += curl(q,.8)*uControl.x*1.18;
+    return ripples(q,frameLength*.84,.037,.67,1.06);
+  }
+  if(uScene==10) {
+    vec2 a=(uv-vec2(.50,.72))*aspect;
+    vec2 b=(uv-vec2(.26,.37))*aspect;
+    vec2 c=(uv-vec2(.75,.35))*aspect;
+    vec3 top=ripples(a+curl(a,.5)*uControl.x,.51,.018,.0,.88);
+    vec3 left=ripples(b+curl(b,1.8)*uControl.x,.51,.018,.27,.89);
+    vec3 right=ripples(c+curl(c,3.3)*uControl.x,.51,.018,.52,.89);
+    return max(top,max(left,right))+.16*(top+left+right);
+  }
+  if(uScene==11) {
+    // Two opposite banks launch mostly horizontal waves into the frame.
+    vec2 a=vec2(uv.x+.105,(uv.y-.65)*aspect.y*.59);
+    vec2 b=vec2(1.105-uv.x,(uv.y-.35)*aspect.y*.59);
+    a += curl(a,.2)*uControl.x;
+    b += curl(b,2.3)*uControl.x;
+    vec3 left=ripples(a,.77,.021,.14,.99);
+    vec3 right=ripples(b,.77,.021,.54,.99);
+    return max(left,right)+.38*min(left,right);
+  }
+  if(uScene==12) {
+    // One wave appears on a pair of angled planes separated by a dark fold.
+    vec2 q = rotatePlane(p,.34);
+    float side = q.y;
+    q.y = abs(q.y) - .23;
+    q.x += .28*q.y + .21*min(side,0.0);
+    q.y *= 1.82;
+    q += curl(q,1.4)*uControl.x;
+    float darkFold = smoothstep(.005,.095,abs(side));
+    float falloff = mix(.70,1.0,smoothstep(-.025,.025,side));
+    return ripples(q,.83,.026,.25,1.04)*darkFold*falloff;
+  }
+  if(uScene==13) {
+    // A tilted cross section gives the wavefronts softly rounded corners.
+    vec2 q = rotatePlane(p-vec2(-.045,.02),.72);
+    q.y *= 1.22;
+    q += curl(q,2.8)*uControl.x;
+    float roundedDiamond = pow(dot(pow(abs(q),vec2(1.34)),vec2(1.0)),1.0/1.34);
+    q *= roundedDiamond/max(length(q),.0001);
+    return ripples(q,.83,.022,.36,1.04);
+  }
+  vec2 q=p-vec2(.04,-.025);
+  float distanceFromEye = length(q);
+  q=rotatePlane(q,3.8*distanceFromEye+.32*sin(uPhase));
+  q.y *= 1.72;
+  q += curl(q,3.6)*uControl.x*1.44;
+  return ripples(q,.95,.029,.49,1.08);
+}
+
+vec3 scene(vec2 uv) {
+  // Aspect-correct coordinates keep circles round in both export orientations.
+  vec2 aspect = uResolution/min(uResolution.x,uResolution.y);
+  if(uScene==0) {
+    return edgeWave(uv,0.0)+edgeWave(uv,1.0);
+  }
+  if(uScene==1) {
+    vec2 p=(uv-vec2(.50,.51))*aspect;
+    p += curl(p,.4)*uControl.x*.86;
+    vec3 waves = ripples(p,.68,.023,.05,1.08);
+    return waves*(1.0-smoothstep(.38,.70,length(p)));
+  }
+  if(uScene==2) {
+    vec2 p=rotatePlane((uv-vec2(.47,.48))*aspect,.53);
+    p += curl(p,1.7)*uControl.x;
+    // A perspective-compressed surface widens gently toward the foreground.
+    p /= max(.58,1.0-.78*p.y);
+    p.y *= 2.45;
+    return ripples(p,.94,.028,.23,1.09);
+  }
+  if(uScene==3) {
+    vec2 p=(uv-vec2(-.12,.12))*aspect;
+    p += curl(p,3.0)*uControl.x*1.42;
+    p = rotatePlane(p,-.21);
+    p.y *= .81;
+    float reach = mix(.98,1.49,step(1.01,aspect.x));
+    return ripples(p,reach,.033,.42,1.13);
+  }
+  if(uScene>=5) return extraScene(uv,aspect);
+  vec2 a=(uv-vec2(.30,.67))*aspect;
+  vec2 b=(uv-vec2(.69,.33))*aspect;
+  a += curl(a,.1)*uControl.x*.94;
+  b += curl(b,3.3)*uControl.x*.94;
+  vec3 first=ripples(a,.57,.019,.12,.94);
+  vec3 second=ripples(b,.57,.019,.46,.94);
+  return max(first,second)+.46*min(first,second);
+}
+
+float hash(vec2 p) {
+  vec3 q = fract(vec3(p.xyx)*.1031);
+  q += dot(q,q.yzx+33.33);
+  return fract((q.x+q.y)*q.z);
+}
+
+void main() {
+  vec2 uv = gl_FragCoord.xy/uResolution;
+  vec3 base = vec3(.104,.107,.112);
+  float vignette = dot(uv-.5, uv-.5);
+  base -= vignette*.032;
+  vec3 light = scene(uv);
+  vec3 color = base + (1.0-base)*light;
+  // Blend two offset grain fields with a periodic envelope, avoiding a hard cut.
+  vec2 pixel = floor(uv*vec2(740.0,1250.0));
+  float n = mix(hash(pixel),hash(pixel+vec2(178.0,323.0)),.5+.5*sin(uPhase*5.0));
+  float fine = hash(floor(gl_FragCoord.xy)+vec2(61.0,22.0));
+  color += (.62*n+.38*fine-.5)*(.010 + uControl.z*.14) * (.62 + min(length(light),.65));
+  gl_FragColor = vec4(clamp(color,0.0,1.0),1.0);
+}`;
+
+function renderer(target) {
+  const gl = target.getContext('webgl', {alpha:false, antialias:false, depth:false, preserveDrawingBuffer:true});
+  if (!gl) throw new Error('当前浏览器无法启动 WebGL，请用启用硬件加速的 Chrome 或 Edge 打开。');
+  const program = gl.createProgram();
+  function shader(type, source) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, source);
+    gl.compileShader(s);
+    if (!gl.getShaderParameter(s,gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+    return s;
+  }
+  const vertex = shader(gl.VERTEX_SHADER,'attribute vec2 p; void main(){gl_Position=vec4(p,0.,1.);}');
+  const frag = shader(gl.FRAGMENT_SHADER,fragment);
+  gl.attachShader(program,vertex);
+  gl.attachShader(program,frag);
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program,gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
+  gl.useProgram(program);
+  gl.deleteShader(vertex);
+  gl.deleteShader(frag);
+  const buffer = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+  const position = gl.getAttribLocation(program,'p');
+  gl.enableVertexAttribArray(position);
+  gl.vertexAttribPointer(position,2,gl.FLOAT,false,0,0);
+  const uniform = name => gl.getUniformLocation(program,name);
+  const resolution = uniform('uResolution'), time = uniform('uPhase');
+  const control = uniform('uControl'), palette = uniform('uColor[0]');
+  const scene = uniform('uScene');
+  return {
+    render(fraction, rgb, values, template) {
+      if (gl.isContextLost()) throw new Error('WebGL 已中断，请刷新页面后重试。');
+      gl.viewport(0,0,target.width,target.height);
+      gl.uniform2f(resolution,target.width,target.height);
+      gl.uniform1f(time,fraction*Math.PI*2);
+      gl.uniform3fv(control,values);
+      gl.uniform1i(scene,template);
+      gl.uniform3fv(palette,rgb);
+      gl.drawArrays(gl.TRIANGLES,0,3);
+    },
+    dispose() {
+      gl.deleteBuffer(buffer);
+      gl.deleteProgram(program);
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
+    }
+  };
+}
+
+function currentStyle() {
+  return [colors.flat().map(x=>x/255),settings.map(el=>Number(el.value)/100),sceneIndex];
+}
+function setStatus(message, error=false) {
+  $('status').textContent = message;
+  $('status').dataset.error = error;
+}
+function paintPalette() {
+  $('palette').replaceChildren(...colors.map(color=>{
+    const swatch = document.createElement('span');
+    const hex = '#'+color.map(c=>c.toString(16).padStart(2,'0')).join('');
+    swatch.className='swatch';
+    swatch.style.backgroundColor=hex;
+    swatch.title=hex.toUpperCase();
+    swatch.setAttribute('role','img');
+    swatch.setAttribute('aria-label',hex.toUpperCase());
+    return swatch;
+  }));
+  dirty=true;
+}
+
+// Weighted median cut estimates four dominant colors without uploading the image.
+function extractPalette(image) {
+  const tile = document.createElement('canvas');
+  const ratio = 112 / Math.max(image.naturalWidth,image.naturalHeight);
+  tile.width = Math.max(1,Math.round(image.naturalWidth*ratio));
+  tile.height = Math.max(1,Math.round(image.naturalHeight*ratio));
+  const ctx = tile.getContext('2d',{willReadFrequently:true});
+  ctx.drawImage(image,0,0,tile.width,tile.height);
+  const pixels=ctx.getImageData(0,0,tile.width,tile.height).data;
+  const histogram=new Map();
+  for(let i=0;i<pixels.length;i+=4){
+    if(pixels[i+3]<96) continue;
+    const rgb=[pixels[i],pixels[i+1],pixels[i+2]];
+    const key=rgb.map(x=>x>>3).join('/');
+    const entry=histogram.get(key) || {sum:[0,0,0],count:0};
+    rgb.forEach((c,j)=>entry.sum[j]+=c);
+    entry.count++;
+    histogram.set(key,entry);
+  }
+  const samples=[...histogram.values()].map(({sum,count})=>({
+    rgb:sum.map(x=>x/count),weight:count
+  }));
+  if(!samples.length) throw new Error('封面没有可用的色彩，请换一张图片。');
+
+  function describe(items) {
+    const bounds=[0,1,2].map(channel=>{
+      const span=items.map(p=>p.rgb[channel]);
+      return Math.max(...span)-Math.min(...span);
+    });
+    const channel=bounds.indexOf(Math.max(...bounds));
+    const weight=items.reduce((n,p)=>n+p.weight,0);
+    return {items,channel,weight,score:bounds[channel]*Math.sqrt(weight)};
+  }
+  const buckets=[describe(samples)];
+  while(buckets.length<4){
+    buckets.sort((a,b)=>b.score-a.score);
+    const largest=buckets[0];
+    if(largest.items.length<2) break;
+    const {items,channel,weight}=largest;
+    items.sort((a,b)=>a.rgb[channel]-b.rgb[channel]);
+    let cut=0, total=0;
+    while(cut<items.length-1 && total<weight/2) total+=items[cut++].weight;
+    buckets.splice(0,1,describe(items.slice(0,cut)),describe(items.slice(cut)));
+  }
+  const dominant=buckets.map(({items,weight})=>[0,1,2].map(j=>
+    items.reduce((sum,p)=>sum+p.rgb[j]*p.weight,0)/weight));
+  const luma = c => c[0]*.2126+c[1]*.7152+c[2]*.0722;
+  dominant.sort((a,b)=>luma(b)-luma(a));
+  return [0,1,2,3].map(i=>{
+    const ink=dominant[Math.round(i*(dominant.length-1)/3)];
+    // Preserve the extracted hue while lifting shadows and softening the core.
+    const max=Math.max(...ink), min=Math.min(...ink);
+    const peak=[251,240,228,205][i];
+    const lift=[.58,.25,.16,.11][i];
+    if(max-min<8) {
+      return ink.map(x=>Math.round(Math.min(255, Math.max(x,peak-6+(x-max)*.6))));
+    }
+    return ink.map(x=>Math.round(Math.min(255,lift*peak+(1-lift)*x*peak/max)));
+  });
+}
+
+function decodeImage(file) {
+  const url=URL.createObjectURL(file);
+  return new Promise((resolve,reject)=>{
+    const image=new Image();
+    image.onload=()=>{URL.revokeObjectURL(url); resolve(image);};
+    image.onerror=()=>{URL.revokeObjectURL(url); reject(new Error('无法读取图片。请试试 JPG、PNG 或 WebP。'));};
+    image.src=url;
+  });
+}
+
+$('upload').onclick=()=>$('cover').click();
+$('cover').onchange=async event=>{
+  const file=event.target.files[0];
+  event.target.value='';
+  if(!file || exporting || picking) return;
+  picking=true;
+  $('upload').disabled=true;
+  $('export').disabled=true;
+  try{
+    colors=extractPalette(await decodeImage(file));
+    $('cover-name').textContent=file.name;
+    paintPalette();
+    setStatus('已从封面提取渐变色');
+  }catch(error){setStatus(error.message,true);}
+  finally{
+    picking=false;
+    $('upload').disabled=false;
+    $('export').disabled=!preview;
+  }
+};
+$('reset').onclick=()=>{
+  colors=defaultColors;
+  $('cover-name').textContent='上传专辑封面即可重新取色';
+  paintPalette();
+  setStatus('已恢复默认渐变');
+};
+
+function updatePlay() {
+  $('play').textContent=playing?'Ⅱ':'▶';
+  $('play').title=playing?'暂停':'播放';
+  $('play').setAttribute('aria-label',$('play').title);
+}
+$('play').onclick=()=>{playing=!playing;previousTime=0;updatePlay();};
+$('seek').oninput=()=>{
+  playing=false;
+  updatePlay();
+  phase=Number($('seek').value)/1000;
+  dirty=true;
+  updateClock();
+};
+function updateClock() {
+  $('seek').value=Math.floor(phase*1000);
+  $('clock').textContent=`${(phase*seconds()).toFixed(1)} / ${timeLabel(seconds())} s`;
+}
+function resize() {
+  const [w,h]=dimensions();
+  $('frame').classList.toggle('wide',w>h);
+  $('format').textContent=`${w>h?'16:9':'9:16'} · ${w} × ${h}`;
+  const scale=Math.min(1,Math.max(.12,canvas.clientWidth*Math.min(devicePixelRatio,1.65)/w));
+  canvas.width=Math.round(w*scale);
+  canvas.height=Math.round(h*scale);
+  dirty=true;
+}
+settings.forEach(input=>{
+  input.oninput=()=>{
+    input.nextElementSibling.value=input.value;
+    dirty=true;
+  };
+});
+function updateTiming() {
+  const rate=`${speed()}×`;
+  $('speed-value').value=rate;
+  $('speed').setAttribute('aria-valuetext',rate);
+  $('speed-detail').textContent=`预览和导出均使用此速度，当前循环 ${timeLabel(seconds())} 秒。`;
+  updateClock();
+}
+
+for (const [index,template] of templates.entries()) {
+  const label=document.createElement('label');
+  const input=document.createElement('input');
+  input.type='radio';
+  input.name='scene';
+  input.value=index;
+  input.checked=index===sceneIndex;
+  const name=document.createElement('span');
+  name.textContent=template.name;
+  label.append(input,name);
+  $('template-buttons').append(label);
+}
+
+function updateTemplate() {
+  const {detail}=templates[sceneIndex];
+  $('template-description').textContent=detail;
+  canvas.setAttribute('aria-label',detail);
+  dirty=true;
+}
+$('templates').onchange=event=>{
+  sceneIndex=Number(event.target.value);
+  phase=0;
+  previousTime=0;
+  updateTemplate();
+  updateClock();
+};
+$('size').onchange=resize;
+$('length').onchange=updateTiming;
+$('speed').oninput=updateTiming;
+new ResizeObserver(()=>{
+  const [w]=dimensions();
+  const expected=Math.round(Math.min(w,Math.max(w*.12,canvas.clientWidth*Math.min(devicePixelRatio,1.65))));
+  if(expected!==canvas.width) resize();
+}).observe($('frame'));
+
+let preview;
+function loop(now) {
+  if(!exporting){
+    if(playing && previousTime) phase=(phase+Math.min(now-previousTime,100)/(seconds()*1000))%1;
+    if(playing || dirty){
+      preview.render(phase,...currentStyle());
+      updateClock();
+      dirty=false;
+    }
+  }
+  previousTime=now;
+  requestAnimationFrame(loop);
+}
+function previewError(error) {
+  $('problem').textContent=error.message;
+  $('problem').hidden=false;
+  $('export').disabled=true;
+  $('play').disabled=true;
+  $('seek').disabled=true;
+}
+paintPalette();
+updateTemplate();
+resize();
+updatePlay();
+updateTiming();
+try {
+  preview=renderer(canvas);
+  $('export').disabled=false;
+  requestAnimationFrame(loop);
+}catch(error){previewError(error);}
+canvas.addEventListener('webglcontextlost',()=>previewError(new Error('WebGL 已中断，请刷新页面。')));
+
+const bytes = (...v) => Uint8Array.of(...v);
+const ascii = s => bytes(...Array.from(s,c=>c.charCodeAt(0)));
+const u16 = n => bytes(n>>>8,n);
+const u24 = n => bytes(n>>>16,n>>>8,n);
+const u32 = n => bytes(n>>>24,n>>>16,n>>>8,n);
+function join(...parts) {
+  const array=new Uint8Array(parts.reduce((n,p)=>n+p.byteLength,0));
+  let offset=0;
+  for(const part of parts) {
+    array.set(part,offset);
+    offset+=part.byteLength;
+  }
+  return array;
+}
+const atom = (type,...parts) => join(u32(8+parts.reduce((n,p)=>n+p.byteLength,0)),ascii(type),...parts);
+const full = (type,flags,...parts) => atom(type,bytes(0),u24(flags),...parts);
+const matrix = join(u32(65536),u32(0),u32(0),u32(0),u32(65536),u32(0),u32(0),u32(0),u32(0x40000000));
+
+// A single AVC video track with constant 1/30 s samples and no edit list.
+function makeMp4(samples,w,h,avc) {
+  if(!avc) throw new Error('编码器没有提供 MP4 所需的 AVC 配置。');
+  const payload=samples.reduce((n,s)=>n+s.data.length,0);
+  const ftyp=atom('ftyp',ascii('isom'),u32(512),ascii('isomiso2avc1mp41'));
+  const mdat=join(u32(payload+8),ascii('mdat'));
+  const duration=u32(samples.length*1000);
+  const timescale=u32(1000*fps);
+  const mvhd=full('mvhd',0,u32(0),u32(0),timescale,duration,u32(65536),u16(256),
+    new Uint8Array(10),matrix,new Uint8Array(24),u32(2));
+  const tkhd=full('tkhd',7,u32(0),u32(0),u32(1),u32(0),duration,new Uint8Array(16),matrix,
+    u32(w*65536),u32(h*65536));
+  const mdhd=full('mdhd',0,u32(0),u32(0),timescale,duration,u16(0x55c4),u16(0));
+  const hdlr=full('hdlr',0,u32(0),ascii('vide'),new Uint8Array(12),ascii('VideoHandler\0'));
+  const vmhd=full('vmhd',1,new Uint8Array(8));
+  const dinf=atom('dinf',full('dref',0,u32(1),full('url ',1)));
+  const nclx=atom('colr',ascii('nclx'),u16(1),u16(13),u16(1),bytes(0));
+  const sampleEntry=atom('avc1',new Uint8Array(6),u16(1),new Uint8Array(16),u16(w),u16(h),
+    u32(0x00480000),u32(0x00480000),u32(0),u16(1),new Uint8Array(32),u16(24),u16(65535),
+    atom('avcC',avc),nclx);
+  const stsd=full('stsd',0,u32(1),sampleEntry);
+  const stts=full('stts',0,u32(1),u32(samples.length),u32(1000));
+  const stsc=full('stsc',0,u32(1),u32(1),u32(samples.length),u32(1));
+  const stsz=full('stsz',0,u32(0),u32(samples.length),...samples.map(s=>u32(s.data.length)));
+  const stco=full('stco',0,u32(1),u32(ftyp.length+mdat.length));
+  const sync=samples.flatMap((s,i)=>s.key?[u32(i+1)]:[]);
+  const stss=full('stss',0,u32(sync.length),...sync);
+  const stbl=atom('stbl',stsd,stts,stsc,stsz,stco,stss);
+  const moov=atom('moov',mvhd,atom('trak',tkhd,atom('mdia',mdhd,hdlr,atom('minf',vmhd,dinf,stbl))));
+  return new Blob([ftyp,mdat,...samples.map(s=>s.data),moov],{type:'video/mp4'});
+}
+
+function ebmlSize(n) {
+  if(n<127) return bytes(0x80|n);
+  if(n<16383) return u16(0x4000|n);
+  if(n<2097151) return u24(0x200000|n);
+  return u32(0x10000000|n);
+}
+function ebml(id,...parts) {
+  const name=bytes(...id.match(/../g).map(s=>parseInt(s,16)));
+  return join(name,ebmlSize(parts.reduce((n,p)=>n+p.byteLength,0)),...parts);
+}
+function makeWebm(samples,w,h) {
+  const el=ebml;
+  const header=el('1A45DFA3',el('4286',bytes(1)),el('42F7',bytes(1)),el('42F2',bytes(4)),
+    el('42F3',bytes(8)),el('4282',ascii('webm')),el('4287',bytes(4)),el('4285',bytes(2)));
+  const duration=new DataView(new ArrayBuffer(8));
+  duration.setFloat64(0,samples.length*1000/fps);
+  const info=el('1549A966',el('2AD7B1',u24(1000000)),el('4489',new Uint8Array(duration.buffer)),
+    el('4D80',ascii('Aurora Loop')),el('5741',ascii('Aurora Loop')));
+  const track=el('1654AE6B',el('AE',el('D7',bytes(1)),el('73C5',bytes(1)),el('83',bytes(1)),
+    el('9C',bytes(0)),el('86',ascii('V_VP8')),el('23E383',u32(Math.round(1e9/fps))),
+    el('E0',el('B0',u16(w)),el('BA',u16(h)))));
+  const clusters=[];
+  for(let start=0;start<samples.length;start+=fps) {
+    const base=Math.round(samples[start].timestamp/1000);
+    const blocks=samples.slice(start,start+fps).map(s=>
+      el('A3',bytes(0x81),u16(Math.round(s.timestamp/1000)-base),bytes(s.key?0x80:0),s.data));
+    clusters.push(el('1F43B675',el('E7',u32(base)),...blocks));
+  }
+  const segmentId=bytes(0x18,0x53,0x80,0x67);
+  const segmentSize=ebmlSize([info,track,...clusters].reduce((n,p)=>n+p.byteLength,0));
+  return new Blob([header,segmentId,segmentSize,info,track,...clusters],{type:'video/webm'});
+}
+
+async function chooseCodec(w,h) {
+  if(!window.VideoEncoder || !window.VideoFrame) {
+    throw new Error('此浏览器暂不支持逐帧导出。请把 HTML 下载到本地后用最新版 Chrome 或 Edge 打开。');
+  }
+  const base={width:w,height:h,bitrate:16000000,framerate:fps,latencyMode:'realtime'};
+  for(const codec of ['avc1.42002a','avc1.420028','vp8']){
+    const config={...base,codec};
+    if(codec!=='vp8') config.avc={format:'avc'};
+    try{
+      const supported=await VideoEncoder.isConfigSupported(config);
+      if(supported.supported) return {config,mp4:codec!=='vp8'};
+    }catch(error){ /* Try the next supported encoder. */ }
+  }
+  throw new Error('当前浏览器没有可用的全高清编码器，请用 Chrome 或 Edge 打开。');
+}
+
+function saveVideo(blob, name) {
+  const url=URL.createObjectURL(blob);
+  const link=document.createElement('a');
+  link.href=url;
+  link.download=name;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),60000);
+}
+
+$('export').onclick=async ()=>{
+  if(exporting || picking || !preview) return;
+  exporting=true;
+  const formControls=[$('upload'),$('reset'),$('size'),$('length'),$('speed'),$('export'),$('play'),$('seek'),$('templates'),...settings];
+  formControls.forEach(element=>element.disabled=true);
+  const progress=$('progress');
+  progress.hidden=false;
+  progress.value=0;
+  setStatus('正在初始化全高清编码器…');
+  let output, encoder;
+  try{
+    const [w,h]=dimensions();
+    const frames=loopFrames();
+    const length=timeLabel(frames/fps);
+    const style=currentStyle();
+    const {config,mp4}=await chooseCodec(w,h);
+    const surface=document.createElement('canvas');
+    surface.width=w;
+    surface.height=h;
+    output=renderer(surface);
+    const samples=[];
+    let avc, encodingError;
+    encoder=new VideoEncoder({
+      output(chunk,metadata) {
+        const data=new Uint8Array(chunk.byteLength);
+        chunk.copyTo(data);
+        samples.push({data,key:chunk.type==='key',timestamp:chunk.timestamp});
+        if(metadata?.decoderConfig?.description) {
+          avc=new Uint8Array(metadata.decoderConfig.description).slice();
+        }
+      },
+      error(error) {encodingError=error;}
+    });
+    encoder.configure(config);
+    for(let i=0;i<frames;i++){
+      if(encodingError) throw encodingError;
+      output.render(i/frames,...style);
+      const timestamp=Math.round(i*1e6/fps);
+      const frame=new VideoFrame(surface,{timestamp,duration:Math.round((i+1)*1e6/fps)-timestamp});
+      try{encoder.encode(frame,{keyFrame:i%fps===0});}finally{frame.close();}
+      if((i+1)%4===0){
+        if(encoder.encodeQueueSize>5) await encoder.flush();
+        const percent=Math.floor((i+1)/frames*100);
+        progress.value=percent;
+        setStatus(`正在逐帧导出 · ${percent}%`);
+        await new Promise(resolve=>setTimeout(resolve,0));
+      }
+    }
+    await encoder.flush();
+    if(encodingError) throw encodingError;
+    if(samples.length!==frames || samples.some((sample,i)=>sample.timestamp!==Math.round(i*1e6/fps))){
+      throw new Error('编码器跳过或重排了帧，请重试导出。');
+    }
+    const extension=mp4?'mp4':'webm';
+    const video=mp4?makeMp4(samples,w,h,avc):makeWebm(samples,w,h);
+    saveVideo(video,`Aurora-Loop-${templates[style[2]].key}-${w}x${h}-${length}s.${extension}`);
+    setStatus(`已导出 ${extension.toUpperCase()} · ${w} × ${h} · ${length} 秒`);
+  }catch(error){
+    setStatus(`导出失败。 ${error.message}`,true);
+  }finally{
+    if(encoder && encoder.state!=='closed') encoder.close();
+    output?.dispose();
+    progress.hidden=true;
+    exporting=false;
+    dirty=true;
+    previousTime=0;
+    formControls.forEach(element=>element.disabled=false);
+  }
+};
+</script>
+</body>
+</html>
