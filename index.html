@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
-<title>流光 · Aurora Loop</title>
+<title>Afterglow</title>
 <style>
 :root{color-scheme:dark;--ink:#eff0eb;--muted:#a2a59f;--line:#30332e;--mint:#d3ffe7;--panel:#171916}
 *{box-sizing:border-box}
@@ -25,7 +25,7 @@ button:hover:enabled{background:#2b3028}
 .upload svg{width:17px;height:17px}
 main{display:grid;grid-template-columns:minmax(230px,300px) minmax(0,1fr);gap:clamp(24px,5.4vw,78px);padding:40px 0 42px;align-items:start}
 .controls{min-width:0;padding-top:10px}
-h1{font-weight:720;font-size:clamp(52px,6.2vw,92px);letter-spacing:-.09em;line-height:.98;margin:0 0 24px}
+h1{font-weight:720;font-size:clamp(40px,4.6vw,64px);letter-spacing:-.065em;line-height:.98;margin:0 0 24px}
 .control-group{padding:20px 0;border-top:1px solid var(--line);margin:0}
 .line{display:flex;align-items:center;justify-content:space-between;gap:12px}
 label,.label{font-weight:560}
@@ -108,7 +108,7 @@ h1{font-size:52px;margin:5px 0 18px}
 <body>
 <div class="shell">
 <header>
-  <div class="wordmark"><span class="mark" aria-hidden="true"></span>AURORA LOOP</div>
+  <div class="wordmark"><span class="mark" aria-hidden="true"></span>AFTERGLOW</div>
   <button class="upload" id="upload" type="button">
     <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m-4 4 4-4 4 4M5 15v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4"/></svg>上传封面
   </button>
@@ -116,7 +116,7 @@ h1{font-size:52px;margin:5px 0 18px}
 </header>
 <main>
   <section class="controls" aria-label="动画设置">
-    <h1>流光</h1>
+    <h1>Afterglow</h1>
     <div class="control-group">
       <div class="line"><span class="label">渐变色</span><button class="quiet" id="reset" type="button">恢复默认</button></div>
       <div class="palette" id="palette" aria-label="当前四色渐变"></div>
@@ -1180,7 +1180,7 @@ function makeWebm(samples,w,h) {
   const duration=new DataView(new ArrayBuffer(8));
   duration.setFloat64(0,samples.length*1000/fps);
   const info=el('1549A966',el('2AD7B1',u24(1000000)),el('4489',new Uint8Array(duration.buffer)),
-    el('4D80',ascii('Aurora Loop')),el('5741',ascii('Aurora Loop')));
+    el('4D80',ascii('Afterglow')),el('5741',ascii('Afterglow')));
   const track=el('1654AE6B',el('AE',el('D7',bytes(1)),el('73C5',bytes(1)),el('83',bytes(1)),
     el('9C',bytes(0)),el('86',ascii('V_VP8')),el('23E383',u32(Math.round(1e9/fps))),
     el('E0',el('B0',u16(w)),el('BA',u16(h)))));
@@ -1278,7 +1278,7 @@ $('export').onclick=async ()=>{
     }
     const extension=mp4?'mp4':'webm';
     const video=mp4?makeMp4(samples,w,h,avc):makeWebm(samples,w,h);
-    saveVideo(video,`Aurora-Loop-${templates[style[2]].key}-${w}x${h}-${length}s.${extension}`);
+    saveVideo(video,`Afterglow-${templates[style[2]].key}-${w}x${h}-${length}s.${extension}`);
     setStatus(`已导出 ${extension.toUpperCase()} · ${w} × ${h} · ${length} 秒`);
   }catch(error){
     setStatus(`导出失败。 ${error.message}`,true);
