@@ -32,7 +32,10 @@ label,.label{font-weight:560}
 .quiet{padding:2px 0;border:0;background:transparent;color:var(--muted);font-size:12px}
 .quiet:hover:enabled{background:none;color:var(--ink)}
 .palette{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:12px}
-.swatch{display:block;height:34px;border:1px solid #ffffff25;border-radius:7px}
+.swatch{position:relative;display:block;height:34px;border:1px solid #ffffff3d;border-radius:7px;cursor:pointer}
+.swatch input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.swatch:focus-within{outline:2px solid var(--mint);outline-offset:3px}
+.swatch:has(input:disabled){opacity:.55;cursor:wait}
 .cover-name{color:var(--muted);font-size:12px;margin:9px 0 0;overflow-wrap:anywhere}
 .sliders{display:grid;gap:11px}
 .slider{display:grid;grid-template-columns:4em minmax(40px,1fr) 2.4em;align-items:center;gap:10px}
@@ -118,9 +121,9 @@ h1{font-size:52px;margin:5px 0 18px}
   <section class="controls" aria-label="动画设置">
     <h1>Afterglow</h1>
     <div class="control-group">
-      <div class="line"><span class="label">渐变色</span><button class="quiet" id="reset" type="button">恢复默认</button></div>
-      <div class="palette" id="palette" aria-label="当前四色渐变"></div>
-      <p class="cover-name" id="cover-name">上传专辑封面即可重新取色</p>
+      <div class="line"><span class="label">全局配色</span><button class="quiet" id="reset" type="button">恢复默认</button></div>
+      <div class="palette" id="palette" role="group" aria-label="编辑全局四色渐变" aria-describedby="cover-name"></div>
+      <p class="cover-name" id="cover-name">点击色块手动改色，或上传封面取色</p>
     </div>
     <div class="control-group sliders">
       <div class="slider"><label for="flow">扭动</label><input id="flow" type="range" min="0" max="100" value="58"><output for="flow">58</output></div>
@@ -128,7 +131,7 @@ h1{font-size:52px;margin:5px 0 18px}
       <div class="slider"><label for="grain">颗粒</label><input id="grain" type="range" min="0" max="100" value="27"><output for="grain">27</output></div>
     </div>
     <div class="control-group settings">
-      <div class="slider"><label for="speed">速度</label><input id="speed" type="range" min="50" max="200" value="100" step="5" aria-describedby="speed-detail"><output for="speed" id="speed-value">1×</output></div>
+      <div class="slider"><label for="speed">速度</label><input id="speed" type="range" min="25" max="200" value="40" step="5" aria-describedby="speed-detail"><output for="speed" id="speed-value">0.4×</output></div>
       <p class="speed-detail" id="speed-detail"></p>
       <div class="line"><label for="size">视频尺寸</label><select id="size"><option value="portrait">竖屏 · 1080 × 1920</option><option value="landscape" selected>横屏 · 1920 × 1080</option></select></div>
       <div class="line"><label for="length">1× 基准时长</label><select id="length"><option value="6">6 秒</option><option value="8" selected>8 秒</option><option value="12">12 秒</option></select></div>
@@ -172,7 +175,7 @@ h1{font-size:52px;margin:5px 0 18px}
     <div class="transport">
       <button id="play" type="button" aria-label="暂停" title="暂停">Ⅱ</button>
       <input id="seek" type="range" min="0" max="999" value="0" aria-label="预览位置">
-      <time id="clock">0.0 / 8 s</time>
+      <time id="clock">0.0 / 20 s</time>
     </div>
   </section>
 </main>
@@ -204,7 +207,11 @@ const templates = [
 ];
 let sceneIndex = 0;
 const settings = ['flow','glow','grain'].map($);
-let colors = defaultColors;
+const paletteKey = 'afterglow-global-palette-v1';
+const paletteStops = ['亮心','主色','过渡色','外晕'];
+const storedPalette = readPalette();
+let colors = storedPalette?.colors || defaultColors;
+let paletteSource = storedPalette?.source || 'default';
 const activePalette = () => colors===defaultColors ? templates[sceneIndex].palette || defaultColors : colors;
 let playing = !matchMedia('(prefers-reduced-motion: reduce)').matches;
 let phase = 0, previousTime = 0, dirty = true, exporting = false, picking = false;
@@ -278,7 +285,9 @@ vec3 ripples(vec2 p, float reach, float thickness, float lag, float gain, int so
     if(!ringVisible(source,i)) continue;
     float age = fract(turn + float(i)/waveCount(source));
     float life = smoothstep(0.0,.13,age)*(1.0-smoothstep(.57,1.0,age));
-    float ridge = reach*(.026 + .974*(age + .17*age*(1.0-age)));
+    // Water ripples gradually lose speed as they spread away from the source.
+    float travel = age + .34*age*(1.0-age);
+    float ridge = reach*(.026 + .974*travel);
     float delta = radius-ridge;
     float width = thickness*(.62 + .62*age + .36*uControl.y);
     // The soft wake behind the crest is wider than its leading edge.
@@ -657,17 +666,57 @@ function setStatus(message, error=false) {
   $('status').textContent = message;
   $('status').dataset.error = error;
 }
-function paintPalette() {
-  $('palette').replaceChildren(...activePalette().map(color=>{
-    const swatch = document.createElement('span');
-    const hex = '#'+color.map(c=>c.toString(16).padStart(2,'0')).join('');
+function readPalette() {
+  try {
+    const saved=JSON.parse(localStorage.getItem(paletteKey));
+    if(Array.isArray(saved?.colors) && saved.colors.length===4 &&
+       saved.colors.every(rgb=>Array.isArray(rgb) && rgb.length===3 &&
+         rgb.every(channel=>Number.isInteger(channel) && channel>=0 && channel<=255))) return saved;
+  } catch {
+    // Color editing still works when browser storage is unavailable.
+  }
+  return null;
+}
+
+function rememberPalette() {
+  try {
+    if(paletteSource==='default') localStorage.removeItem(paletteKey);
+    else localStorage.setItem(paletteKey,JSON.stringify({colors,source:paletteSource}));
+  } catch {
+    // The current palette stays active even if saving is unavailable.
+  }
+}
+
+const paletteInputs = () => Array.from($('palette').querySelectorAll('input'));
+
+function createPaletteControls() {
+  paletteStops.forEach((name,index)=>{
+    const swatch=document.createElement('label');
+    const input=document.createElement('input');
     swatch.className='swatch';
-    swatch.style.backgroundColor=hex;
-    swatch.title=hex.toUpperCase();
-    swatch.setAttribute('role','img');
-    swatch.setAttribute('aria-label',hex.toUpperCase());
-    return swatch;
-  }));
+    input.type='color';
+    input.setAttribute('aria-label',`全局配色 · ${name}`);
+    input.oninput=()=>{
+      colors=activePalette().map((rgb,i)=>i===index?toRgb(input.value):rgb);
+      paletteSource='manual';
+      $('cover-name').textContent='手动配色 · 点击任意色块继续调整';
+      paintPalette();
+      refreshRingEditor();
+    };
+    input.onchange=rememberPalette;
+    swatch.append(input);
+    $('palette').append(swatch);
+  });
+}
+
+function paintPalette() {
+  const palette=activePalette();
+  paletteInputs().forEach((input,index)=>{
+    const hex=toHex(palette[index]);
+    if(input.value!==hex) input.value=hex;
+    input.parentElement.style.backgroundColor=hex;
+    input.parentElement.title=`${paletteStops[index]} · ${hex.toUpperCase()}`;
+  });
   dirty=true;
 }
 
@@ -750,8 +799,11 @@ $('cover').onchange=async event=>{
   picking=true;
   $('upload').disabled=true;
   $('export').disabled=true;
+  paletteInputs().forEach(input=>input.disabled=true);
   try{
     colors=extractPalette(await decodeImage(file));
+    paletteSource='cover';
+    rememberPalette();
     $('cover-name').textContent=file.name;
     paintPalette();
     refreshRingEditor();
@@ -760,12 +812,15 @@ $('cover').onchange=async event=>{
   finally{
     picking=false;
     $('upload').disabled=false;
+    paletteInputs().forEach(input=>input.disabled=false);
     $('export').disabled=!preview;
   }
 };
 $('reset').onclick=()=>{
   colors=defaultColors;
-  $('cover-name').textContent='上传专辑封面即可重新取色';
+  paletteSource='default';
+  rememberPalette();
+  $('cover-name').textContent='点击色块手动改色，或上传封面取色';
   paintPalette();
   refreshRingEditor();
   setStatus('已恢复当前模板的默认渐变');
@@ -1101,7 +1156,9 @@ $('frame').addEventListener('lostpointercapture',event=>{
 });
 
 
-paintPalette();
+createPaletteControls();
+if(paletteSource==='manual') $('cover-name').textContent='手动配色 · 点击任意色块继续调整';
+if(paletteSource==='cover') $('cover-name').textContent='封面配色 · 点击色块也可手动调整';
 updateTemplate();
 resize();
 updatePlay();
@@ -1226,7 +1283,7 @@ function saveVideo(blob, name) {
 $('export').onclick=async ()=>{
   if(exporting || picking || !preview) return;
   exporting=true;
-  const formControls=[$('upload'),$('reset'),$('size'),$('length'),$('speed'),$('export'),$('play'),$('seek'),$('templates'),$('edit-rings'),$('ring-editor'),...settings];
+  const formControls=[$('upload'),$('reset'),$('size'),$('length'),$('speed'),$('export'),$('play'),$('seek'),$('templates'),$('edit-rings'),$('ring-editor'),...settings,...paletteInputs()];
   formControls.forEach(element=>element.disabled=true);
   const progress=$('progress');
   progress.hidden=false;
