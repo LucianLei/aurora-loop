@@ -55,7 +55,7 @@ select{max-width:100%;border:1px solid #393e37;border-radius:7px;background:#1b1
 .template-buttons{display:grid;grid-template-columns:repeat(auto-fit,minmax(94px,1fr));gap:6px}
 .template-buttons label{position:relative;cursor:pointer}
 .template-buttons input{position:absolute;width:1px;height:1px;opacity:0}
-.template-buttons span{display:block;text-align:center;padding:5px 10px;border:1px solid #393e37;border-radius:7px;color:#bdc5bb;background:#1c201b;font-size:12px;white-space:nowrap}
+.template-buttons span{display:block;text-align:center;padding:5px 10px;border:1px solid #393e37;border-radius:7px;color:#bdc5bb;background:#1c201b;font-size:12px;overflow-wrap:anywhere;min-height:100%;align-content:center}
 .template-buttons label:hover span{background:#2b3028}
 .template-buttons input:checked+span{background:#d3ffe7;color:#132219;border-color:#d3ffe7}
 .template-buttons input:focus-visible+span{outline:2px solid var(--mint);outline-offset:2px}
@@ -203,7 +203,12 @@ const templates = [
   {key:'vortex-eye', name:'旋涡俯瞰', detail:'从上方看向旋涡中心，环状波纹边扭转边外扩。'},
   {key:'molten-canopy', name:'熔彩天幕', detail:'青白、蓝紫和珊瑚红在上缘交融，下方留出炭灰空间。', palette:[[190,255,247],[255,83,69],[84,102,240],[138,179,62]]},
   {key:'diagonal-sheets', name:'斜掠色带', detail:'暖金、草绿与靛紫在上半部斜向铺开，下半部渐暗。', palette:[[255,217,137],[125,190,60],[129,220,255],[104,73,221]]},
-  {key:'soft-crescents', name:'双端柔波', detail:'上下两端是层层发散的柔光弧，中间保留大幅暗色。', palette:[[255,213,128],[120,180,45],[156,242,255],[90,62,228]]}
+  {key:'soft-crescents', name:'双端柔波', detail:'上下两端是层层发散的柔光弧，中间保留大幅暗色。', palette:[[255,213,128],[120,180,45],[156,242,255],[90,62,228]]},
+  {key:'reverb-silk', name:'Reverb · 橙金绸褶', detail:'柔软的斜向绸褶缓慢起伏，橙金亮心在薄荷和靛紫之间浮现。', palette:[[255,192,94],[196,250,225],[119,152,70],[85,69,195]]},
+  {key:'beat-coral', name:'Beat · 珊瑚液块', detail:'几块有柔边的液态色块缓慢碰撞、合拢，再分开。', palette:[[209,255,247],[255,113,96],[114,124,255],[133,190,75]]},
+  {key:'bass-caustic', name:'Bass · 虹彩漩涡', detail:'宽幅虹彩等高线沿涡心弯折，像缓慢流动的颜料。', palette:[[187,245,255],[119,236,130],[100,117,239],[225,96,77]]},
+  {key:'echo-bands', name:'Echo · 横向波带', detail:'平行的光带逐层起伏，保留深色间隙和柔和的回声感。', palette:[[254,212,128],[160,212,64],[147,229,255],[94,64,229]]},
+  {key:'time-trails', name:'Time Machine · 深空拖尾', detail:'星点从暗处向边缘加速拉长，留下蓝紫色的径向拖尾。', palette:[[231,250,255],[182,145,252],[93,145,250],[90,61,218]]}
 ];
 let sceneIndex = 0;
 const settings = ['flow','glow','grain'].map($);
@@ -503,6 +508,138 @@ vec3 softCrescents(vec2 uv, float lower) {
   return light*facing;
 }
 
+// A luminous contour with a broad shoulder and a narrow, bright crest.
+vec3 contourLight(float energy, vec3 core) {
+  vec3 tint=mix(uColor[3],uColor[2],smoothstep(.10,.48,energy));
+  tint=mix(tint,uColor[1],smoothstep(.37,.73,energy));
+  tint=mix(tint,core,smoothstep(.65,.97,energy));
+  return ribbonInk(tint,smoothstep(.006,.90,energy)*.93);
+}
+
+vec3 reverbSilk(vec2 uv) {
+  vec2 q=rotatePlane(uv-vec2(.49,.53),.57);
+  q+=curl(q*1.65,1.15)*(.25+uControl.x*1.22);
+  float ribbon=q.x+.095*sin(q.y*9.0+.46*sin(uPhase))
+                  +.024*cos(q.y*16.0-2.0*uPhase);
+  vec3 light=vec3(0.0);
+  for(int i=0;i<5;i++){
+    if(!ringVisible(0,i)) continue;
+    float f=float(i), side=f-.5*(waveCount(0)-1.0);
+    float center=side*.191+.026*sin(uPhase+f*.82);
+    float width=.047+.022*bell(q.y+.13*sin(f),.39)+.014*uControl.y;
+    float crease=bell(ribbon-center,width);
+    float satin=bell(ribbon-center+.016,width*1.9);
+    float heat=bell(q.y+.16*sin(f*1.7),.28+.11*bell(side,1.8));
+    vec3 core=mix(uColor[1],uColor[0],.25+.75*heat);
+    vec3 glow=contourLight(crease,core)+ribbonInk(uColor[3],satin*.13);
+    light=max(light,glow);
+  }
+  return light;
+}
+
+vec3 beatCoral(vec2 uv) {
+  vec2 q=uv-vec2(.52,.50);
+  q+=curl(q*1.85,2.1)*(.45+uControl.x*1.22);
+  float field=0.0;
+  for(int i=0;i<5;i++){
+    if(!ringVisible(0,i)) continue;
+    float f=float(i);
+    float a=f*2.399963;
+    vec2 c=vec2(cos(a)*.36,sin(a)*.39)*smoothstep(0.0,1.0,f);
+    c+=vec2(.07*cos(uPhase+a),.082*sin(uPhase+a));
+    vec2 p=rotatePlane(q-c,.45+a*.21)*vec2(1.04,.72+.11*cos(a));
+    float extent=.18+.03*sin(uPhase+a)+.021*uControl.y;
+    field+=bell(length(p),extent)*(.85+.18*cos(a));
+  }
+  vec3 tint=mix(uColor[3]*.43,uColor[1],smoothstep(.09,.30,field));
+  tint=mix(tint,uColor[2],smoothstep(.25,.56,field));
+  tint=mix(tint,uColor[0],smoothstep(.49,.83,field));
+  tint=mix(tint,uColor[2]*.84,smoothstep(.80,1.30,field)*.49);
+  return ribbonInk(tint,smoothstep(.035,.59,field)*.94);
+}
+
+vec3 bassCaustic(vec2 uv) {
+  vec2 p=rotatePlane((uv-vec2(.48,.51))*vec2(1.24,1.0),-.28);
+  p+=curl(p*1.37,4.0)*(.52+uControl.x*1.10);
+  float radius=length(p);
+  float theta=atan(p.y,p.x+.00001);
+  float curved=radius+.079*sin(2.0*theta+8.2*radius+uPhase)*smoothstep(.04,.31,radius);
+  curved+=.045*cos(3.0*theta-5.3*radius-uPhase)*smoothstep(.015,.23,radius);
+  vec3 light=vec3(0.0);
+  for(int i=0;i<5;i++){
+    if(!ringVisible(0,i)) continue;
+    float f=float(i);
+    float ridge=.085+.148*f+.021*sin(uPhase+f*.91);
+    float width=.042+.009*sin(2.0*theta+f)+.014*uControl.y;
+    float d=curved-ridge;
+    float energy=bell(d,width);
+    float edge=bell(d-.041,width*1.4);
+    vec3 core=mix(uColor[0],uColor[1],.45+.4*sin(f*2.13));
+    vec3 glow=contourLight(energy,core)+ribbonInk(uColor[3],edge*.20);
+    light=max(light,glow);
+  }
+  return light;
+}
+
+vec3 echoBands(vec2 uv) {
+  vec2 p=uv-vec2(.50,.50);
+  p+=curl(p*1.3,2.8)*(.19+uControl.x*.59);
+  vec3 light=vec3(0.0);
+  for(int i=0;i<5;i++){
+    if(!ringVisible(0,i)) continue;
+    float f=float(i), side=f-.5*(waveCount(0)-1.0);
+    float bend=(.038+.010*f)*cos(p.x*5.9+.48*f+.52*sin(uPhase));
+    float center=side*.169+bend+.020*cos(uPhase+f*.73);
+    float taper=.61+.39*exp(-p.x*p.x*5.0);
+    float width=(.019+.004*f+.009*uControl.y)*taper;
+    float d=p.y-center;
+    float core=bell(d,width)*taper;
+    float fringe=bell(d,width*2.7)*taper;
+    vec3 crest=mix(uColor[0],uColor[1],smoothstep(.10,.73,abs(p.x)));
+    vec3 tint=mix(uColor[3],uColor[2],smoothstep(.13,.55,core));
+    tint=mix(tint,crest,smoothstep(.45,.91,core));
+    light+=ribbonInk(tint,max(core*.88,fringe*.26));
+  }
+  return light;
+}
+
+float starSeed(float n) {
+  return fract(sin(n*91.317+27.16)*24738.282);
+}
+
+vec3 timeTrails(vec2 uv, vec2 aspect) {
+  vec2 p=(uv-vec2(.49,.48))*aspect;
+  float turn=uPhase*.159154943;
+  float span=length(aspect)*.61;
+  vec3 light=vec3(0.0);
+  for(int i=0;i<5;i++){
+    if(!ringVisible(0,i)) continue;
+    for(int j=0;j<3;j++){
+      float id=float(i*3+j+1);
+      float age=fract(turn+starSeed(id)+.24*float(j));
+      float angle=id*2.399963+starSeed(id+27.0)*.38+.032*sin(uPhase+.8*id)*uControl.x;
+      vec2 aim=vec2(cos(angle),sin(angle));
+      float along=dot(p,aim);
+      float crosswise=dot(p,vec2(-aim.y,aim.x));
+      float head=.025+span*age*age;
+      float lengthOfTrail=.026+(head+.03)*(.50+starSeed(id+9.0)*.48);
+      float behind=(head-along)/lengthOfTrail;
+      float fall=smoothstep(-.08,.035,behind)*(1.0-smoothstep(.28,1.0,behind));
+      float width=.0028+.009*age;
+      float core=bell(crosswise,width*(1.0-.36*clamp(behind,0.0,1.0)));
+      float halo=bell(crosswise,width*(2.5+1.4*uControl.y));
+      float spark=bell(along-head,.010+.025*age)*core;
+      float life=smoothstep(.015,.17,age)*(1.0-smoothstep(.81,1.0,age));
+      vec3 tint=mix(uColor[2],uColor[1],starSeed(id+5.0));
+      vec3 ray=uColor[3]*halo*fall*.32+tint*core*fall*.72+uColor[0]*spark*.99;
+      light+=uSingleRing>=0 && uCustomInk ? ribbonInk(tint,(core*fall*.78+spark)*life) : ray*life;
+    }
+  }
+  float haze=(bell(length(p-vec2(.49,.34)),.54)+bell(length(p+vec2(.56,.43)),.56))*.105;
+  if(uSingleRing<0 && ringVisible(0,0)) light+=uColor[3]*haze;
+  return light;
+}
+
 vec3 scene(vec2 uv) {
   if(uScene==15) return moltenCanopy(uv);
   if(uScene==16) return diagonalSheets(uv);
@@ -510,6 +647,11 @@ vec3 scene(vec2 uv) {
 
   // Aspect-correct coordinates keep circles round in both export orientations.
   vec2 aspect = uResolution/min(uResolution.x,uResolution.y);
+  if(uScene==18) return reverbSilk(uv);
+  if(uScene==19) return beatCoral(uv);
+  if(uScene==20) return bassCaustic(uv);
+  if(uScene==21) return echoBands(uv);
+  if(uScene==22) return timeTrails(uv,aspect);
   if(uScene==0) {
     return edgeWave(uv,0.0)+edgeWave(uv,1.0);
   }
@@ -950,7 +1092,12 @@ const sources = [
   [['旋涡中心',.50,.50,.04,.025]],
   [['天幕',.50,.11]],
   [['斜向光带',.55,.215]],
-  [['上方',.50,.324],['下方',.50,.676]]
+  [['上方',.50,.324],['下方',.50,.676]],
+  [['绸褶中心',.49,.47]],
+  [['液块中心',.52,.50]],
+  [['漩涡中心',.48,.49]],
+  [['波带中心',.50,.50]],
+  [['星轨中心',.49,.52]]
 ];
 const channelInputs = [0,1,2,3].map(i=>$('ring-color-'+i));
 const clamp = (value,min,max)=>Math.min(max,Math.max(min,value));
